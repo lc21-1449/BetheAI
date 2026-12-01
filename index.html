@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Stovetop Popcorn Popper — 4 → 2 → 2 Neural Net</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Clean tactile range sliders for light scientific dashboard */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #d97706;
+      border: 2px solid #ffffff;
+      margin-top: -5px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25), 0 0 0 2px rgba(245, 158, 11, 0.25);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]:hover::-webkit-slider-thumb {
+      transform: scale(1.16);
+      background: #b45309;
+    }
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-moz-range-thumb {
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #d97706;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+    }
+
+    /* Smooth SVG edge and node transitions */
+    .nn-edge {
+      transition: stroke-width 0.18s ease, stroke-opacity 0.18s ease, stroke 0.18s ease;
+    }
+    .nn-node-circle {
+      transition: fill 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
+    }
+    .nn-node-group {
+      cursor: pointer;
+    }
+    .nn-node-group:hover .nn-node-circle {
+      filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.14));
+    }
+
+    /* Stovetop stirrer & kernel pop animations */
+    @keyframes spinStirrer {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .stirrer-active {
+      transform-origin: 110px 76px;
+      animation: spinStirrer 1.4s linear infinite;
+    }
+
+    @keyframes kernelHop {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .kernel-popping-1 { animation: kernelHop 0.48s ease-in-out infinite; }
+    .kernel-popping-2 { animation: kernelHop 0.62s ease-in-out 0.15s infinite; }
+    .kernel-popping-3 { animation: kernelHop 0.54s ease-in-out 0.3s infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-amber-500/20 selection:text-amber-900 min-h-screen flex flex-col">
+
+  <!-- Top Header & Scenario Presets Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1600px] mx-auto px-4 py-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+      <!-- Title & Architecture Summary -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-sm text-white text-xl shrink-0">
+          🍿
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+              Smart Stovetop Popcorn Popper — 4 → 2 → 2 Neural Net
+            </h1>
+            <span class="px-2 py-0.5 text-xs font-mono font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+              12 Weights • 4 Biases (16 Params)
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">
+            Whiteboard-scale Multi-Layer Perceptron • ReLU Hidden Concepts • Independent Sigmoid Appliance Controls
+          </p>
+        </div>
+      </div>
+
+      <!-- 4 Scenario Presets -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Stages:</span>
+        <button id="preset-heatingUp" onclick="applyPreset('heatingUp')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 transition">
+          1. Heating Up
+        </button>
+        <button id="preset-peakPopping" onclick="applyPreset('peakPopping')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-600 text-white border border-amber-700 shadow-xs transition">
+          2. Peak Popping
+        </button>
+        <button id="preset-batchDone" onclick="applyPreset('batchDone')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 transition">
+          3. Batch Done
+        </button>
+        <button id="preset-coldIdle" onclick="applyPreset('coldIdle')" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 transition">
+          4. Cold &amp; Idle
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Responsive Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT COLUMN (3 cols): 4 Sensor Sliders + Live Stovetop Popper Mini-Card -->
+    <section class="lg:col-span-3 flex flex-col gap-4">
+      <!-- Sensor Sliders Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-100">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Input Sensors (4)
+            </h2>
+            <p class="text-[11px] text-slate-500">Normalized x₁ … x₄ ∈ [0.00, 1.00]</p>
+          </div>
+          <button onclick="resetToDefault()" class="text-[11px] font-medium text-amber-700 hover:text-amber-800 px-2 py-1 rounded-md bg-amber-50 border border-amber-200/80 transition">
+            Reset
+          </button>
+        </div>
+
+        <div id="sliders-container" class="space-y-3"></div>
+      </div>
+
+      <!-- Visual Stovetop Popper Status Mini-Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Live Stovetop Appliance</h3>
+          <span id="popper-stage-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+            Active Popping
+          </span>
+        </div>
+
+        <!-- Animated SVG Stovetop Pan, Heating Coil, Stirrer Paddle & Kernels -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2 flex flex-col items-center">
+          <svg viewBox="0 0 220 135" class="w-full max-w-[230px] h-auto" aria-label="Animated Stovetop Popcorn Popper">
+            <!-- Stovetop Base -->
+            <rect x="35" y="108" width="150" height="12" rx="4" fill="#334155" />
+
+            <!-- Heating Element Coil (Glows red/orange when Heater is ON, i.e., y1 Cut Heater is OFF) -->
+            <g id="svg-heater-coil">
+              <rect x="52" y="99" width="116" height="7" rx="3.5" fill="#f97316" />
+              <rect x="60" y="101" width="100" height="3" rx="1.5" fill="#fde047" />
+            </g>
+
+            <!-- Popper Pot Body -->
+            <path d="M 48 42 L 56 96 Q 57 99 61 99 L 159 99 Q 163 99 164 96 L 172 42 Z" fill="#e2e8f0" stroke="#64748b" stroke-width="2" />
+            <!-- Pot Handle -->
+            <rect x="171" y="48" width="38" height="7" rx="3.5" fill="#475569" />
+
+            <!-- Popcorn Kernels / Popped Flakes inside pot -->
+            <g id="svg-kernels-group">
+              <circle id="kernel-1" cx="82" cy="84" r="6" fill="#fef08a" stroke="#eab308" stroke-width="1.2" />
+              <circle id="kernel-2" cx="102" cy="86" r="7" fill="#fef9c3" stroke="#eab308" stroke-width="1.2" />
+              <circle id="kernel-3" cx="122" cy="84" r="6.5" fill="#fef08a" stroke="#eab308" stroke-width="1.2" />
+              <circle id="kernel-4" cx="140" cy="86" r="6" fill="#fef9c3" stroke="#eab308" stroke-width="1.2" />
+              <circle id="kernel-5" cx="92" cy="76" r="6.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+              <circle id="kernel-6" cx="114" cy="75" r="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+              <circle id="kernel-7" cx="132" cy="77" r="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+            </g>
+
+            <!-- Central Stirrer Shaft & Rotating Paddle -->
+            <line x1="110" y1="30" x2="110" y2="93" stroke="#475569" stroke-width="2.5" stroke-linecap="round" />
+            <g id="svg-stirrer-paddle" class="stirrer-active">
+              <rect x="74" y="88" width="72" height="4" rx="2" fill="#0284c7" />
+              <circle cx="110" cy="90" r="3.5" fill="#0369a1" />
+            </g>
+
+            <!-- Glass Lid -->
+            <path d="M 44 42 Q 110 26 176 42" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="103" y="25" width="14" height="5" rx="2.5" fill="#475569" />
+          </svg>
+
+          <!-- Live Actuator Readout Pills -->
+          <div class="w-full grid grid-cols-2 gap-2 mt-1.5 text-[11px] font-mono">
+            <div id="mini-heater-status" class="px-2 py-1.5 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-center font-semibold">
+              🔥 Heater: ON
+            </div>
+            <div id="mini-stirrer-status" class="px-2 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-center font-semibold">
+              🔄 Stirrer: ON
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER COLUMN (5 cols): Live 4 -> 2 -> 2 Neural Network Graph -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Live 4 → 2 → 2 Network Topology</h2>
+            <p class="text-[11px] text-slate-500">Click or hover any neuron to inspect its formula below</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- Weights: Show / Hide Toggle Button -->
+            <button id="toggle-weights-btn" onclick="toggleWeightLabels()" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200/70 transition">
+              Weights: Hide
+            </button>
+            <!-- Legend -->
+            <div class="flex items-center gap-2.5 text-[11px] bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+              <span class="flex items-center gap-1 text-emerald-700 font-medium">
+                <span class="w-3 h-0.5 bg-emerald-500 inline-block"></span> +w
+              </span>
+              <span class="flex items-center gap-1 text-rose-700 font-medium">
+                <span class="w-3 h-0.5 bg-rose-500 inline-block"></span> −w
+              </span>
+              <span class="flex items-center gap-1 text-slate-500 font-medium">
+                <span class="w-3 h-0.5 border-t border-dashed border-slate-400 inline-block"></span> 0
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Responsive SVG Canvas -->
+        <div class="relative w-full bg-slate-50/90 rounded-xl border border-slate-200 overflow-hidden">
+          <svg id="network-svg" viewBox="0 0 640 410" class="w-full h-auto block select-none" aria-label="4-2-2 Neural Network Graph">
+            <!-- Layer Column Headers -->
+            <text x="115" y="26" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700" letter-spacing="0.06em">INPUT LAYER (4)</text>
+            <text x="340" y="26" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700" letter-spacing="0.06em">HIDDEN • ReLU (2)</text>
+            <text x="545" y="26" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700" letter-spacing="0.06em">OUTPUT • Sigmoid (2)</text>
+
+            <!-- Dynamic Edges, Weight Badges & Nodes -->
+            <g id="edges-layer-1"></g>
+            <g id="edges-layer-2"></g>
+            <g id="edge-labels-layer"></g>
+            <g id="nodes-input"></g>
+            <g id="nodes-hidden"></g>
+            <g id="nodes-output"></g>
+          </svg>
+        </div>
+
+        <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 px-1">
+          <span>Edge width &amp; opacity scale with live signal <code class="font-mono text-slate-700 bg-slate-100 px-1 py-0.5 rounded">|aᵢ · wᵢⱼ|</code></span>
+          <span id="selected-node-indicator" class="text-amber-700 font-semibold">Inspecting: y₂ (Run Stirrer?)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN (4 cols): Hidden Concepts & Output Decisions -->
+    <section class="lg:col-span-4 flex flex-col gap-4">
+      <!-- Hidden Layer (ReLU) Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div class="mb-3 pb-2.5 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Hidden Concepts (2 Neurons)
+            </h2>
+            <p class="text-[11px] text-slate-500">Intermediate states via <code class="font-mono text-amber-700">ReLU(z) = max(0, z)</code></p>
+          </div>
+        </div>
+
+        <div id="hidden-cards-container" class="space-y-3"></div>
+      </div>
+
+      <!-- Output Layer (Independent Sigmoids) Card -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div class="mb-3 pb-2.5 border-b border-slate-100">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Output Decisions (2 Independent Sigmoids)
+          </h2>
+          <p class="text-[11px] text-slate-500">Probabilities via <code class="font-mono text-emerald-700">σ(z) = 1 / (1 + e⁻ᶻ)</code> (Threshold &gt; 0.50)</p>
+        </div>
+
+        <div id="output-cards-container" class="space-y-3"></div>
+
+        <!-- Pedagogical Note -->
+        <div class="mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-[11px] text-slate-700 leading-relaxed">
+          <span class="font-bold text-amber-900">💡 Teaching Insight:</span> Notice how hidden node <strong class="font-mono">h₂</strong> (<em>Batch Completion</em>) drives <strong class="font-mono">y₁</strong> (<em>Cut Heater</em>) with <span class="font-mono text-emerald-700 font-semibold">+2.5</span> while simultaneously inhibiting <strong class="font-mono">y₂</strong> (<em>Run Stirrer</em>) with <span class="font-mono text-rose-700 font-semibold">−2.5</span>.
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM FULL-WIDTH PANEL: Step-by-Step Math Inspector -->
+    <section class="lg:col-span-12 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-mono font-semibold tracking-wide">
+            STEP-BY-STEP MATH INSPECTOR
+          </span>
+          <h3 id="math-title" class="text-sm font-bold text-slate-900">Output Neuron y₂: Run Stirrer?</h3>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-slate-400 mr-1 hidden sm:inline">Quick select:</span>
+          <button onclick="selectNode('h1')" class="px-2 py-1 rounded bg-slate-100 hover:bg-amber-100 text-slate-700 font-mono text-xs transition">h₁</button>
+          <button onclick="selectNode('h2')" class="px-2 py-1 rounded bg-slate-100 hover:bg-amber-100 text-slate-700 font-mono text-xs transition">h₂</button>
+          <button onclick="selectNode('y1')" class="px-2 py-1 rounded bg-slate-100 hover:bg-rose-100 text-slate-700 font-mono text-xs transition">y₁</button>
+          <button onclick="selectNode('y2')" class="px-2 py-1 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 font-mono text-xs transition">y₂</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <!-- Step 1: Symbolic Linear Equation -->
+        <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 font-mono">
+          <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            1. Symbolic Linear Combination (z)
+          </div>
+          <div id="math-symbolic" class="text-slate-800 leading-relaxed break-words"></div>
+        </div>
+
+        <!-- Step 2: Live Numerical Substitution -->
+        <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 font-mono">
+          <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            2. Live Numerical Substitution
+          </div>
+          <div id="math-substituted" class="text-slate-800 leading-relaxed break-words"></div>
+        </div>
+
+        <!-- Step 3: Nonlinear Activation Function -->
+        <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 font-mono flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              3. Nonlinear Activation Output
+            </div>
+            <div id="math-activation-step" class="text-slate-800 leading-relaxed"></div>
+          </div>
+          <div id="math-final-badge" class="px-3.5 py-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-base shrink-0">
+            0.96
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. EXACT 4 -> 2 -> 2 POPCORN POPPER WEIGHTS, BIASES & METADATA
+    // =========================================================================
+
+    const INPUT_META = [
+      {
+        id: 'x1',
+        index: 0,
+        name: 'Pan Temperature',
+        shortLabel: 'Pan Temp',
+        defaultVal: 0.80,
+        labels: [
+          [0.25, 'Cold'],
+          [0.55, 'Warming'],
+          [0.85, 'Hot'],
+          [1.01, 'Very Hot']
+        ]
+      },
+      {
+        id: 'x2',
+        index: 1,
+        name: 'Pop Acoustic Rate',
+        shortLabel: 'Pop Rate',
+        defaultVal: 0.90,
+        labels: [
+          [0.10, 'Silent'],
+          [0.40, 'Trailing off'],
+          [0.75, 'Steady pops'],
+          [1.01, 'Rapid pops']
+        ]
+      },
+      {
+        id: 'x3',
+        index: 2,
+        name: 'Time Since First Pop',
+        shortLabel: 'Elapsed Time',
+        defaultVal: 0.35,
+        labels: [
+          [0.10, '0s (Pre-pop)'],
+          [0.50, '~30s elapsed'],
+          [0.75, '~60s elapsed'],
+          [1.01, '~90s+ elapsed']
+        ]
+      },
+      {
+        id: 'x4',
+        index: 3,
+        name: 'Kitchen Light Level',
+        shortLabel: 'Kitchen Light',
+        defaultVal: 0.50,
+        isDistractor: true,
+        labels: [
+          [0.35, 'Dim'],
+          [0.70, 'Ambient'],
+          [1.01, 'Bright']
+        ]
+      }
+    ];
+
+    // Hidden Layer W^(1) (2 x 4) and b^(1) (2) with ReLU activation
+    const HIDDEN_META = [
+      {
+        id: 'h1',
+        index: 0,
+        name: 'Active Cooking State',
+        shortName: 'Active Cooking',
+        description: 'Fires when pan is warm/hot or popping rapidly, before batch time expires.',
+        weights: [1.5, 1.5, -1.5, 0.0],
+        bias: -0.3
+      },
+      {
+        id: 'h2',
+        index: 1,
+        name: 'Batch Completion / Scorch Risk',
+        shortName: 'Batch Done',
+        description: 'Fires when pan is hot, elapsed time is high, and popping rate drops.',
+        weights: [1.5, -2.0, 1.5, 0.0],
+        bias: -1.0
+      }
+    ];
+
+    // Output Layer W^(2) (2 x 2) and b^(2) (2) with independent Sigmoid activations
+    const OUTPUT_META = [
+      {
+        id: 'y1',
+        index: 0,
+        name: 'Cut Heating Element?',
+        shortName: 'Cut Heater?',
+        icon: '🔌',
+        activeLabel: 'ON (CUT POWER)',
+        inactiveLabel: 'OFF (HEATING)',
+        description: 'ON (> 0.50) cuts power to the burner so popped kernels do not burn.',
+        weights: [0.0, 2.5],
+        bias: -0.5
+      },
+      {
+        id: 'y2',
+        index: 1,
+        name: 'Run Stirrer?',
+        shortName: 'Run Stirrer?',
+        icon: '🔄',
+        activeLabel: 'ON (STIRRING)',
+        inactiveLabel: 'OFF (STOPPED)',
+        description: 'ON (> 0.50) spins the paddle during cooking; stops once batch is done.',
+        weights: [2.0, -2.5],
+        bias: -0.3
+      }
+    ];
+
+    // 4 Stage Presets matching the exact pedagogical table
+    const PRESETS = {
+      heatingUp: {
+        name: '1. Heating Up',
+        stageText: 'Warming Oil',
+        values: [0.40, 0.00, 0.00, 0.50]
+      },
+      peakPopping: {
+        name: '2. Peak Popping',
+        stageText: 'Active Popping',
+        values: [0.80, 0.90, 0.35, 0.50]
+      },
+      batchDone: {
+        name: '3. Batch Done',
+        stageText: 'Batch Complete',
+        values: [0.90, 0.15, 0.85, 0.50]
+      },
+      coldIdle: {
+        name: '4. Cold & Idle',
+        stageText: 'Standby / Idle',
+        values: [0.10, 0.00, 0.00, 0.80]
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let state = {
+      inputs: [...PRESETS.peakPopping.values],
+      activePreset: 'peakPopping',
+      selectedNodeId: 'y2',
+      hoveredNodeId: null,
+      showWeights: false
+    };
+
+    // Clean SVG Node Positions for 4 -> 2 -> 2
+    const SVG_COORDS = {
+      inputs: INPUT_META.map((_, i) => ({ x: 115, y: 78 + i * 92 })),
+      hidden: HIDDEN_META.map((_, i) => ({ x: 340, y: 135 + i * 165 })),
+      outputs: OUTPUT_META.map((_, i) => ({ x: 545, y: 135 + i * 165 }))
+    };
+
+    // =========================================================================
+    // 3. FORWARD PASS MATH ENGINE
+    // =========================================================================
+    function relu(z) {
+      return Math.max(0, z);
+    }
+
+    function sigmoid(z) {
+      return 1 / (1 + Math.exp(-z));
+    }
+
+    function computeForwardPass(inputs) {
+      const hidden = HIDDEN_META.map((h) => {
+        let z = h.bias;
+        const terms = [];
+        h.weights.forEach((w, idx) => {
+          const contrib = w * inputs[idx];
+          z += contrib;
+          terms.push({
+            inputId: INPUT_META[idx].id,
+            inputName: INPUT_META[idx].name,
+            xVal: inputs[idx],
+            weight: w,
+            contrib
+          });
+        });
+        const a = relu(z);
+        return { ...h, z, a, isClamped: z < 0, terms };
+      });
+
+      const outputs = OUTPUT_META.map((o) => {
+        let z = o.bias;
+        const terms = [];
+        o.weights.forEach((w, idx) => {
+          const hVal = hidden[idx].a;
+          const contrib = w * hVal;
+          z += contrib;
+          terms.push({
+            inputId: hidden[idx].id,
+            inputName: hidden[idx].shortName,
+            xVal: hVal,
+            weight: w,
+            contrib
+          });
+        });
+        const a = sigmoid(z);
+        return { ...o, z, a, isOn: a > 0.5, terms };
+      });
+
+      return { hidden, outputs };
+    }
+
+    function getStatusLabel(meta, val) {
+      for (const [threshold, label] of meta.labels) {
+        if (val <= threshold) return label;
+      }
+      return meta.labels[meta.labels.length - 1][1];
+    }
+
+    // =========================================================================
+    // 4. DOM INITIALIZATION
+    // =========================================================================
+    function initSliders() {
+      const container = document.getElementById('sliders-container');
+      container.innerHTML = INPUT_META.map((meta, idx) => {
+        const val = state.inputs[idx];
+        const statusText = getStatusLabel(meta, val);
+        const distractorBadge = meta.isDistractor
+          ? `<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-slate-100 text-slate-500 border border-slate-200">Distractor (0-weight)</span>`
+          : '';
+
+        return `
+          <div id="slider-row-${meta.id}"
+               onmouseenter="setHoverNode('${meta.id}')"
+               onmouseleave="setHoverNode(null)"
+               class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/80 hover:border-amber-300 transition">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <div class="flex items-center flex-wrap gap-y-1 pr-1">
+                <span class="font-mono font-bold text-amber-700 mr-1.5">${meta.id}</span>
+                <span class="font-semibold text-slate-800">${meta.name}</span>
+                ${distractorBadge}
+              </div>
+              <span id="val-${meta.id}" class="font-mono font-bold text-slate-900 bg-white border border-slate-200 px-1.5 py-0.5 rounded text-[11px] tabular-nums shrink-0">
+                ${val.toFixed(2)}
+              </span>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+              <span id="status-${meta.id}">${statusText}</span>
+            </div>
+            <input
+              id="input-${meta.id}"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value="${val}"
+              oninput="handleSliderChange(${idx}, this.value)"
+              class="w-full block"
+              aria-label="${meta.name}"
+            />
+          </div>
+        `;
+      }).join('');
+    }
+
+    function initSvgStructure() {
+      const edges1 = document.getElementById('edges-layer-1');
+      const edges2 = document.getElementById('edges-layer-2');
+      const edgeLabels = document.getElementById('edge-labels-layer');
+      const nodesIn = document.getElementById('nodes-input');
+      const nodesHid = document.getElementById('nodes-hidden');
+      const nodesOut = document.getElementById('nodes-output');
+
+      let e1Html = '';
+      let labelsHtml = '';
+
+      // 1. Input -> Hidden Edges (4 * 2 = 8 edges)
+      HIDDEN_META.forEach((h, hIdx) => {
+        const target = SVG_COORDS.hidden[hIdx];
+        INPUT_META.forEach((inp, iIdx) => {
+          const source = SVG_COORDS.inputs[iIdx];
+          const x1 = source.x + 22;
+          const y1 = source.y;
+          const x2 = target.x - 28;
+          const y2 = target.y;
+          const w = h.weights[iIdx];
+
+          e1Html += `
+            <line
+              id="edge-${inp.id}-${h.id}"
+              class="nn-edge"
+              x1="${x1}" y1="${y1}"
+              x2="${x2}" y2="${y2}"
+              stroke="#cbd5e1" stroke-width="1.5" stroke-opacity="0.5"
+            />
+          `;
+
+          // Position static weight badges along each edge
+          const tPos = hIdx === 0 ? 0.34 : 0.64;
+          const lx = x1 + (x2 - x1) * tPos;
+          const ly = y1 + (y2 - y1) * tPos - 6;
+          const isZero = Math.abs(w) < 1e-6;
+          const color = isZero ? '#64748b' : (w > 0 ? '#047e57' : '#be123c');
+          const bgBorder = isZero ? '#cbd5e1' : (w > 0 ? '#a7f3d0' : '#fecdd3');
+
+          labelsHtml += `
+            <g class="edge-weight-label hidden" data-src="${inp.id}" data-dst="${h.id}">
+              <rect x="${lx - 17}" y="${ly - 10}" width="34" height="14" rx="4" fill="#ffffff" stroke="${bgBorder}" stroke-width="1" />
+              <text x="${lx}" y="${ly}" text-anchor="middle" fill="${color}" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">
+                ${w > 0 ? '+' : ''}${w.toFixed(1)}
+              </text>
+            </g>
+          `;
+        });
+      });
+      edges1.innerHTML = e1Html;
+
+      // 2. Hidden -> Output Edges (2 * 2 = 4 edges)
+      let e2Html = '';
+      OUTPUT_META.forEach((o, oIdx) => {
+        const target = SVG_COORDS.outputs[oIdx];
+        HIDDEN_META.forEach((h, hIdx) => {
+          const source = SVG_COORDS.hidden[hIdx];
+          const x1 = source.x + 28;
+          const y1 = source.y;
+          const x2 = target.x - 30;
+          const y2 = target.y;
+          const w = o.weights[hIdx];
+
+          e2Html += `
+            <line
+              id="edge-${h.id}-${o.id}"
+              class="nn-edge"
+              x1="${x1}" y1="${y1}"
+              x2="${x2}" y2="${y2}"
+              stroke="#cbd5e1" stroke-width="2" stroke-opacity="0.5"
+            />
+          `;
+
+          const tPos = oIdx === 0 ? 0.36 : 0.64;
+          const lx = x1 + (x2 - x1) * tPos;
+          const ly = y1 + (y2 - y1) * tPos - 6;
+          const isZero = Math.abs(w) < 1e-6;
+          const color = isZero ? '#64748b' : (w > 0 ? '#047e57' : '#be123c');
+          const bgBorder = isZero ? '#cbd5e1' : (w > 0 ? '#a7f3d0' : '#fecdd3');
+
+          labelsHtml += `
+            <g class="edge-weight-label hidden" data-src="${h.id}" data-dst="${o.id}">
+              <rect x="${lx - 17}" y="${ly - 10}" width="34" height="14" rx="4" fill="#ffffff" stroke="${bgBorder}" stroke-width="1" />
+              <text x="${lx}" y="${ly}" text-anchor="middle" fill="${color}" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">
+                ${w > 0 ? '+' : ''}${w.toFixed(1)}
+              </text>
+            </g>
+          `;
+        });
+      });
+      edges2.innerHTML = e2Html;
+      edgeLabels.innerHTML = labelsHtml;
+
+      // 3. Input Layer Nodes (4)
+      nodesIn.innerHTML = INPUT_META.map((inp, idx) => {
+        const { x, y } = SVG_COORDS.inputs[idx];
+        return `
+          <g class="nn-node-group"
+             onmouseenter="setHoverNode('${inp.id}')"
+             onmouseleave="setHoverNode(null)"
+             onclick="selectNode('${inp.id}')">
+            <circle id="svg-ring-${inp.id}" cx="${x}" cy="${y}" r="26" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="3 2" />
+            <circle id="svg-circle-${inp.id}" class="nn-node-circle" cx="${x}" cy="${y}" r="21" fill="#ffffff" stroke="#d97706" stroke-width="2" />
+            <text x="${x}" y="${y - 3}" text-anchor="middle" fill="#78350f" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">${inp.id}</text>
+            <text id="svg-val-${inp.id}" x="${x}" y="${y + 10}" text-anchor="middle" fill="#0f172a" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600">0.80</text>
+            <text x="${x - 28}" y="${y + 3}" text-anchor="end" fill="#334155" font-size="10.5" font-weight="600">${inp.shortLabel}</text>
+          </g>
+        `;
+      }).join('');
+
+      // 4. Hidden Layer Nodes (2)
+      nodesHid.innerHTML = HIDDEN_META.map((h, idx) => {
+        const { x, y } = SVG_COORDS.hidden[idx];
+        return `
+          <g class="nn-node-group"
+             onmouseenter="setHoverNode('${h.id}')"
+             onmouseleave="setHoverNode(null)"
+             onclick="selectNode('${h.id}')">
+            <circle id="svg-ring-${h.id}" cx="${x}" cy="${y}" r="33" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="4 3" />
+            <circle id="svg-circle-${h.id}" class="nn-node-circle" cx="${x}" cy="${y}" r="27" fill="#fffbeb" stroke="#f59e0b" stroke-width="2.5" />
+            <text x="${x}" y="${y - 4}" text-anchor="middle" fill="#92400e" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">${h.id}</text>
+            <text id="svg-val-${h.id}" x="${x}" y="${y + 11}" text-anchor="middle" fill="#0f172a" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">1.73</text>
+            <text x="${x}" y="${y + 44}" text-anchor="middle" fill="#1e293b" font-size="11" font-weight="700">${h.shortName}</text>
+            <text id="svg-bias-${h.id}" x="${x}" y="${y + 57}" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="JetBrains Mono, monospace">b = ${h.bias.toFixed(1)}</text>
+          </g>
+        `;
+      }).join('');
+
+      // 5. Output Layer Nodes (2)
+      nodesOut.innerHTML = OUTPUT_META.map((o, idx) => {
+        const { x, y } = SVG_COORDS.outputs[idx];
+        return `
+          <g class="nn-node-group"
+             onmouseenter="setHoverNode('${o.id}')"
+             onmouseleave="setHoverNode(null)"
+             onclick="selectNode('${o.id}')">
+            <circle id="svg-ring-${o.id}" cx="${x}" cy="${y}" r="35" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="4 3" />
+            <circle id="svg-circle-${o.id}" class="nn-node-circle" cx="${x}" cy="${y}" r="29" fill="#ffffff" stroke="#10b981" stroke-width="2.5" />
+            <text x="${x}" y="${y - 5}" text-anchor="middle" fill="#065f46" font-size="11" font-family="JetBrains Mono, monospace" font-weight="700">${o.id}</text>
+            <text id="svg-val-${o.id}" x="${x}" y="${y + 11}" text-anchor="middle" fill="#0f172a" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700">0.96</text>
+            <text x="${x}" y="${y + 46}" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">${o.icon} ${o.shortName}</text>
+            <text id="svg-badge-${o.id}" x="${x}" y="${y + 60}" text-anchor="middle" fill="#059669" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">ON</text>
+          </g>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. REAL-TIME UI & SVG UPDATE LOOP
+    // =========================================================================
+    function updateAll() {
+      const { hidden, outputs } = computeForwardPass(state.inputs);
+      const focusId = state.hoveredNodeId || state.selectedNodeId;
+
+      // 1. Update Sliders & Input Nodes
+      INPUT_META.forEach((meta, idx) => {
+        const val = state.inputs[idx];
+        const sliderEl = document.getElementById(`input-${meta.id}`);
+        if (sliderEl && parseFloat(sliderEl.value) !== val) {
+          sliderEl.value = val;
+        }
+        document.getElementById(`val-${meta.id}`).textContent = val.toFixed(2);
+        document.getElementById(`status-${meta.id}`).textContent = getStatusLabel(meta, val);
+
+        const svgVal = document.getElementById(`svg-val-${meta.id}`);
+        const svgCircle = document.getElementById(`svg-circle-${meta.id}`);
+        const svgRing = document.getElementById(`svg-ring-${meta.id}`);
+        if (svgVal) svgVal.textContent = val.toFixed(2);
+        if (svgCircle) {
+          const isSelected = state.selectedNodeId === meta.id;
+          svgCircle.setAttribute('fill', isSelected ? '#fef3c7' : '#ffffff');
+          svgCircle.setAttribute('stroke', meta.isDistractor ? '#94a3b8' : '#d97706');
+          svgCircle.setAttribute('stroke-width', isSelected ? '3' : '2');
+        }
+        if (svgRing) {
+          svgRing.setAttribute('stroke', state.selectedNodeId === meta.id ? '#d97706' : 'transparent');
+        }
+      });
+
+      // 2. Update Input -> Hidden Edges
+      hidden.forEach((h) => {
+        h.terms.forEach((t) => {
+          const edge = document.getElementById(`edge-${t.inputId}-${h.id}`);
+          if (!edge) return;
+
+          const isRelevant = !focusId || focusId === h.id || focusId === t.inputId;
+
+          if (Math.abs(t.weight) < 1e-6) {
+            edge.setAttribute('stroke', '#cbd5e1');
+            edge.setAttribute('stroke-dasharray', '4 4');
+            edge.setAttribute('stroke-width', '1.4');
+            edge.setAttribute('stroke-opacity', isRelevant ? '0.65' : '0.25');
+          } else {
+            edge.removeAttribute('stroke-dasharray');
+            const isPos = t.weight > 0;
+            edge.setAttribute('stroke', isPos ? '#10b981' : '#f43f5e');
+
+            const signal = Math.abs(t.contrib);
+            const width = Math.max(1.5, Math.min(6.0, 1.4 + signal * 2.5));
+            let opacity = Math.max(0.28, Math.min(0.95, 0.30 + signal * 0.45));
+            if (!isRelevant) opacity *= 0.25;
+
+            edge.setAttribute('stroke-width', width.toFixed(2));
+            edge.setAttribute('stroke-opacity', opacity.toFixed(2));
+          }
+        });
+      });
+
+      // 3. Update Hidden -> Output Edges
+      outputs.forEach((o) => {
+        o.terms.forEach((t) => {
+          const edge = document.getElementById(`edge-${t.inputId}-${o.id}`);
+          if (!edge) return;
+
+          const isRelevant = !focusId || focusId === o.id || focusId === t.inputId;
+
+          if (Math.abs(t.weight) < 1e-6) {
+            edge.setAttribute('stroke', '#cbd5e1');
+            edge.setAttribute('stroke-dasharray', '4 4');
+            edge.setAttribute('stroke-width', '1.4');
+            edge.setAttribute('stroke-opacity', isRelevant ? '0.65' : '0.25');
+          } else {
+            edge.removeAttribute('stroke-dasharray');
+            const isPos = t.weight > 0;
+            edge.setAttribute('stroke', isPos ? '#10b981' : '#f43f5e');
+
+            const signal = Math.abs(t.contrib);
+            const width = Math.max(1.8, Math.min(6.8, 1.6 + signal * 1.4));
+            let opacity = Math.max(0.30, Math.min(0.96, 0.32 + signal * 0.28));
+            if (!isRelevant) opacity *= 0.25;
+
+            edge.setAttribute('stroke-width', width.toFixed(2));
+            edge.setAttribute('stroke-opacity', opacity.toFixed(2));
+          }
+        });
+      });
+
+      // 4. Update Hidden Cards & SVG Nodes
+      const hiddenContainer = document.getElementById('hidden-cards-container');
+      hiddenContainer.innerHTML = hidden.map((h) => {
+        const isActive = h.a > 0;
+        const isSelected = state.selectedNodeId === h.id;
+        const barPct = Math.min(100, (h.a / 2.5) * 100);
+
+        const svgVal = document.getElementById(`svg-val-${h.id}`);
+        const svgCircle = document.getElementById(`svg-circle-${h.id}`);
+        const svgRing = document.getElementById(`svg-ring-${h.id}`);
+        if (svgVal) svgVal.textContent = h.a.toFixed(2);
+        if (svgCircle) {
+          svgCircle.setAttribute('fill', isActive ? '#fef3c7' : '#f8fafc');
+          svgCircle.setAttribute('stroke', isActive ? '#d97706' : '#94a3b8');
+        }
+        if (svgRing) {
+          svgRing.setAttribute('stroke', isSelected ? '#d97706' : 'transparent');
+        }
+
+        const clampedBadge = h.isClamped
+          ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-600 font-mono text-[10px] font-semibold">Clamped to 0</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px] font-semibold">Active</span>`;
+
+        return `
+          <div onclick="selectNode('${h.id}')"
+               onmouseenter="setHoverNode('${h.id}')"
+               onmouseleave="setHoverNode(null)"
+               class="cursor-pointer p-3.5 rounded-xl border transition ${
+                 isSelected
+                   ? 'bg-amber-50/60 border-amber-400 shadow-xs'
+                   : 'bg-slate-50/80 border-slate-200 hover:border-amber-300'
+               }">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-mono text-xs font-bold">${h.id}</span>
+                <span class="text-xs font-bold text-slate-900">${h.name}</span>
+              </div>
+              ${clampedBadge}
+            </div>
+
+            <p class="text-[11px] text-slate-500 mb-2 leading-snug">${h.description}</p>
+
+            <!-- ReLU Activation Meter -->
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-1.5">
+              <div class="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full transition-all duration-200"
+                   style="width: ${barPct.toFixed(1)}%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-600 tabular-nums">
+              <span>Sum z = <strong class="text-slate-900">${h.z.toFixed(2)}</strong></span>
+              <span>ReLU(z) = <strong class="${isActive ? 'text-amber-700' : 'text-slate-500'}">${h.a.toFixed(2)}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 5. Update Output Cards & SVG Nodes
+      const outputContainer = document.getElementById('output-cards-container');
+      outputContainer.innerHTML = outputs.map((o) => {
+        const isSelected = state.selectedNodeId === o.id;
+        const pct = (o.a * 100).toFixed(1);
+        const isCutHeater = o.id === 'y1';
+
+        const theme = isCutHeater
+          ? {
+              activeBg: 'bg-rose-50/70',
+              activeBorder: 'border-rose-400',
+              badgeOn: 'bg-rose-600 text-white',
+              barOn: 'from-rose-500 to-red-500',
+              svgFill: '#ffe4e6',
+              svgStroke: '#e11d48',
+              textStroke: '#be123c'
+            }
+          : {
+              activeBg: 'bg-emerald-50/70',
+              activeBorder: 'border-emerald-400',
+              badgeOn: 'bg-emerald-600 text-white',
+              barOn: 'from-emerald-500 to-teal-500',
+              svgFill: '#d1fae5',
+              svgStroke: '#059669',
+              textStroke: '#047857'
+            };
+
+        const svgVal = document.getElementById(`svg-val-${o.id}`);
+        const svgCircle = document.getElementById(`svg-circle-${o.id}`);
+        const svgRing = document.getElementById(`svg-ring-${o.id}`);
+        const svgBadge = document.getElementById(`svg-badge-${o.id}`);
+        if (svgVal) svgVal.textContent = o.a.toFixed(2);
+        if (svgCircle) {
+          svgCircle.setAttribute('fill', o.isOn ? theme.svgFill : '#f8fafc');
+          svgCircle.setAttribute('stroke', o.isOn ? theme.svgStroke : '#94a3b8');
+        }
+        if (svgRing) {
+          svgRing.setAttribute('stroke', isSelected ? '#0f172a' : 'transparent');
+        }
+        if (svgBadge) {
+          svgBadge.textContent = o.isOn ? 'ON (>0.5)' : 'OFF (≤0.5)';
+          svgBadge.setAttribute('fill', o.isOn ? theme.textStroke : '#64748b');
+        }
+
+        return `
+          <div onclick="selectNode('${o.id}')"
+               onmouseenter="setHoverNode('${o.id}')"
+               onmouseleave="setHoverNode(null)"
+               class="cursor-pointer p-3.5 rounded-xl border transition ${
+                 o.isOn
+                   ? `${theme.activeBg} ${theme.activeBorder} shadow-xs`
+                   : isSelected
+                     ? 'bg-slate-100/80 border-slate-400'
+                     : 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
+               }">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-base">${o.icon}</span>
+                <span class="text-xs font-bold text-slate-900">${o.name}</span>
+                <span class="font-mono text-[10px] text-slate-500">(${o.id})</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-md font-mono text-[10px] font-bold tracking-wide ${
+                o.isOn
+                  ? theme.badgeOn
+                  : 'bg-slate-200 text-slate-600'
+              }">
+                ${o.isOn ? o.activeLabel : o.inactiveLabel}
+              </span>
+            </div>
+
+            <p class="text-[11px] text-slate-500 mb-2 leading-snug">${o.description}</p>
+
+            <!-- Probability Gauge with 0.50 Threshold Marker -->
+            <div class="relative w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mb-1.5">
+              <div class="h-full bg-gradient-to-r ${o.isOn ? theme.barOn : 'from-slate-400 to-slate-500'} rounded-full transition-all duration-200"
+                   style="width: ${pct}%"></div>
+              <div class="absolute top-0 bottom-0 left-1/2 w-0.5 bg-slate-900/70 z-10" title="Decision Threshold = 0.50"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] font-mono tabular-nums">
+              <span class="text-slate-500">z = <strong class="text-slate-900">${o.z.toFixed(2)}</strong></span>
+              <span class="font-bold text-slate-900">
+                σ(z) = ${o.a.toFixed(2)} (${pct}%)
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 6. Update Visual Stovetop Popper Mini-Card
+      updateStovetopVisual(outputs);
+
+      // 7. Update Step-by-Step Math Inspector
+      updateMathInspector(hidden, outputs);
+
+      // 8. Update Edge Weight Badges Visibility
+      updateWeightLabelVisibility(focusId);
+    }
+
+    function updateStovetopVisual(outputs) {
+      const cutHeaterOn = outputs[0].isOn; // y1: Cut Heating Element?
+      const stirrerOn = outputs[1].isOn;   // y2: Run Stirrer?
+      const heaterElementOn = !cutHeaterOn;
+      const popRate = state.inputs[1];
+
+      const heaterCoil = document.getElementById('svg-heater-coil');
+      const stirrerPaddle = document.getElementById('svg-stirrer-paddle');
+      const miniHeater = document.getElementById('mini-heater-status');
+      const miniStirrer = document.getElementById('mini-stirrer-status');
+      const stageBadge = document.getElementById('popper-stage-badge');
+
+      if (heaterCoil) {
+        heaterCoil.style.opacity = heaterElementOn ? '1' : '0.18';
+      }
+      if (stirrerPaddle) {
+        if (stirrerOn) {
+          stirrerPaddle.classList.add('stirrer-active');
+        } else {
+          stirrerPaddle.classList.remove('stirrer-active');
+        }
+      }
+
+      if (miniHeater) {
+        miniHeater.textContent = heaterElementOn ? '🔥 Heater: ON' : '🔌 Heater: CUT';
+        miniHeater.className = heaterElementOn
+          ? 'px-2 py-1.5 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-center font-semibold'
+          : 'px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-center font-semibold';
+      }
+
+      if (miniStirrer) {
+        miniStirrer.textContent = stirrerOn ? '🔄 Stirrer: ON' : '⏸️ Stirrer: OFF';
+        miniStirrer.className = stirrerOn
+          ? 'px-2 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-center font-semibold'
+          : 'px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-center font-semibold';
+      }
+
+      // Animate kernels hopping based on pop rate x2
+      ['kernel-5', 'kernel-6', 'kernel-7'].forEach((id, idx) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const cls = `kernel-popping-${idx + 1}`;
+        if (popRate >= 0.35) {
+          el.classList.add(cls);
+        } else {
+          el.classList.remove(cls);
+        }
+      });
+
+      if (stageBadge) {
+        if (state.activePreset && PRESETS[state.activePreset]) {
+          stageBadge.textContent = PRESETS[state.activePreset].stageText;
+        } else if (cutHeaterOn && !stirrerOn) {
+          stageBadge.textContent = 'Batch Complete';
+        } else if (heaterElementOn && stirrerOn && popRate >= 0.4) {
+          stageBadge.textContent = 'Active Popping';
+        } else if (heaterElementOn && stirrerOn) {
+          stageBadge.textContent = 'Heating & Stirring';
+        } else {
+          stageBadge.textContent = 'Custom State';
+        }
+      }
+    }
+
+    function formatSignedTerm(weight, label) {
+      const sign = weight >= 0 ? '+' : '−';
+      const colorClass = Math.abs(weight) < 1e-6
+        ? 'text-slate-400'
+        : (weight > 0 ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold');
+      return `<span class="${colorClass}">(${sign}${Math.abs(weight).toFixed(1)} · ${label})</span>`;
+    }
+
+    function formatSubstitutedTerm(weight, xVal) {
+      const sign = weight >= 0 ? '+' : '−';
+      const colorClass = Math.abs(weight) < 1e-6
+        ? 'text-slate-400'
+        : (weight > 0 ? 'text-emerald-700' : 'text-rose-700');
+      return `<span class="${colorClass}">(${sign}${Math.abs(weight).toFixed(1)})(${xVal.toFixed(2)})</span>`;
+    }
+
+    function updateMathInspector(hidden, outputs) {
+      const targetId = state.selectedNodeId;
+
+      if (targetId.startsWith('x')) {
+        const inpIdx = parseInt(targetId.slice(1), 10) - 1;
+        const inp = INPUT_META[inpIdx];
+        const val = state.inputs[inpIdx];
+
+        document.getElementById('selected-node-indicator').textContent = `Inspecting: ${inp.id} (${inp.name})`;
+        document.getElementById('math-title').textContent = `Input Sensor ${inp.id}: ${inp.name}`;
+
+        document.getElementById('math-symbolic').innerHTML =
+          `Normalized sensor input <span class="font-bold text-amber-700">${inp.id} ∈ [0.00, 1.00]</span> feeding into hidden layer neurons <span class="font-bold">h₁</span> and <span class="font-bold">h₂</span>.`;
+
+        const outgoingHtml = hidden.map((h) => {
+          const w = h.weights[inpIdx];
+          const prod = w * val;
+          return `→ <strong>${h.id}</strong> (${h.shortName}): w = ${w >= 0 ? '+' : ''}${w.toFixed(1)} ⇒ (${w.toFixed(1)})(${val.toFixed(2)}) = <strong>${prod >= 0 ? '+' : ''}${prod.toFixed(2)}</strong>`;
+        }).join('<br>');
+
+        document.getElementById('math-substituted').innerHTML = outgoingHtml;
+        document.getElementById('math-activation-step').innerHTML =
+          `Current state: <strong>${getStatusLabel(inp, val)}</strong>`;
+
+        const badge = document.getElementById('math-final-badge');
+        badge.textContent = val.toFixed(2);
+        badge.className = 'px-3.5 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-bold text-base shrink-0';
+        return;
+      }
+
+      const hiddenNode = hidden.find((h) => h.id === targetId);
+      const outputNode = outputs.find((o) => o.id === targetId);
+
+      if (hiddenNode) {
+        document.getElementById('selected-node-indicator').textContent = `Inspecting: ${hiddenNode.id} (${hiddenNode.shortName})`;
+        document.getElementById('math-title').textContent = `Hidden Neuron ${hiddenNode.id}: ${hiddenNode.name}`;
+
+        const symParts = hiddenNode.terms.map((t) => formatSignedTerm(t.weight, t.inputId));
+        const biasStr = hiddenNode.bias >= 0 ? `+ ${hiddenNode.bias.toFixed(1)}` : `− ${Math.abs(hiddenNode.bias).toFixed(1)}`;
+        document.getElementById('math-symbolic').innerHTML =
+          `z<sub>${hiddenNode.id}</sub> = ${symParts.join(' + ')} ${biasStr}`;
+
+        const subParts = hiddenNode.terms.map((t) => formatSubstitutedTerm(t.weight, t.xVal));
+        document.getElementById('math-substituted').innerHTML =
+          `z<sub>${hiddenNode.id}</sub> = ${subParts.join(' + ')} ${biasStr} = <strong class="text-slate-950 underline decoration-amber-400 decoration-2">${hiddenNode.z.toFixed(2)}</strong>`;
+
+        document.getElementById('math-activation-step').innerHTML =
+          `${hiddenNode.id} = ReLU(${hiddenNode.z.toFixed(2)}) = max(0, ${hiddenNode.z.toFixed(2)})`;
+
+        const badge = document.getElementById('math-final-badge');
+        badge.textContent = hiddenNode.a.toFixed(2);
+        badge.className = 'px-3.5 py-2 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-bold text-base shrink-0';
+      } else if (outputNode) {
+        document.getElementById('selected-node-indicator').textContent = `Inspecting: ${outputNode.id} (${outputNode.shortName})`;
+        document.getElementById('math-title').textContent = `Output Neuron ${outputNode.id}: ${outputNode.name}`;
+
+        const symParts = outputNode.terms.map((t) => formatSignedTerm(t.weight, t.inputId));
+        const biasStr = outputNode.bias >= 0 ? `+ ${outputNode.bias.toFixed(1)}` : `− ${Math.abs(outputNode.bias).toFixed(1)}`;
+        document.getElementById('math-symbolic').innerHTML =
+          `z<sub>${outputNode.id}</sub> = ${symParts.join(' + ')} ${biasStr}`;
+
+        const subParts = outputNode.terms.map((t) => formatSubstitutedTerm(t.weight, t.xVal));
+        document.getElementById('math-substituted').innerHTML =
+          `z<sub>${outputNode.id}</sub> = ${subParts.join(' + ')} ${biasStr} = <strong class="text-slate-950 underline decoration-emerald-400 decoration-2">${outputNode.z.toFixed(2)}</strong>`;
+
+        document.getElementById('math-activation-step').innerHTML =
+          `${outputNode.id} = σ(${outputNode.z.toFixed(2)}) = 1 / (1 + e<sup>−(${outputNode.z.toFixed(2)})</sup>) → <strong>${outputNode.isOn ? 'ON (> 0.50)' : 'OFF (≤ 0.50)'}</strong>`;
+
+        const badge = document.getElementById('math-final-badge');
+        badge.textContent = outputNode.a.toFixed(2);
+        badge.className = outputNode.isOn
+          ? 'px-3.5 py-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-base shrink-0'
+          : 'px-3.5 py-2 rounded-xl bg-slate-200 border border-slate-300 text-slate-800 font-bold text-base shrink-0';
+      }
+    }
+
+    function updateWeightLabelVisibility(focusId) {
+      const labelGroups = document.querySelectorAll('.edge-weight-label');
+      labelGroups.forEach((el) => {
+        if (!state.showWeights) {
+          el.classList.add('hidden');
+          return;
+        }
+        el.classList.remove('hidden');
+        const src = el.getAttribute('data-src');
+        const dst = el.getAttribute('data-dst');
+        const isRelevant = !focusId || focusId === src || focusId === dst;
+        el.style.opacity = isRelevant ? '1' : '0.3';
+      });
+    }
+
+    // =========================================================================
+    // 6. INTERACTION HANDLERS
+    // =========================================================================
+    function handleSliderChange(index, rawValue) {
+      state.inputs[index] = parseFloat(rawValue);
+      state.activePreset = null;
+      updatePresetButtonStyles();
+      updateAll();
+    }
+
+    function applyPreset(presetKey) {
+      const preset = PRESETS[presetKey];
+      if (!preset) return;
+      state.inputs = [...preset.values];
+      state.activePreset = presetKey;
+      updatePresetButtonStyles();
+      updateAll();
+    }
+
+    function resetToDefault() {
+      applyPreset('peakPopping');
+      selectNode('y2');
+    }
+
+    function updatePresetButtonStyles() {
+      Object.keys(PRESETS).forEach((key) => {
+        const btn = document.getElementById(`preset-${key}`);
+        if (!btn) return;
+        if (state.activePreset === key) {
+          btn.className = 'preset-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white border border-amber-700 shadow-xs transition';
+        } else {
+          btn.className = 'preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 transition';
+        }
+      });
+    }
+
+    function toggleWeightLabels() {
+      state.showWeights = !state.showWeights;
+      const btn = document.getElementById('toggle-weights-btn');
+      if (btn) {
+        btn.textContent = state.showWeights ? 'Weights: Show' : 'Weights: Hide';
+        btn.className = state.showWeights
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-amber-100 text-amber-900 border border-amber-300 transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200/70 transition';
+      }
+      updateAll();
+    }
+
+    function selectNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      updateAll();
+    }
+
+    function setHoverNode(nodeId) {
+      state.hoveredNodeId = nodeId;
+      updateAll();
+    }
+
+    // Boot on DOM ready
+    window.addEventListener('DOMContentLoaded', () => {
+      initSliders();
+      initSvgStructure();
+      updateAll();
+    });
+  </script>
+</body>
+</html>
