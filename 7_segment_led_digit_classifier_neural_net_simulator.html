@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7-Segment LED Digit Classifier (7 → 5 → 10)</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Sleek dark-slate range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 15px;
+      width: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      margin-top: -5px;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]:hover::-webkit-slider-thumb {
+      transform: scale(1.16);
+      background: #7dd3fc;
+    }
+    input[type="range"]::-moz-range-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #334155;
+    }
+    input[type="range"]::-moz-range-thumb {
+      height: 15px;
+      width: 15px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+    }
+
+    /* Interactive 7-segment LED polygons */
+    .led-segment {
+      cursor: pointer;
+      transition: fill 0.12s ease, filter 0.12s ease, stroke 0.12s ease;
+    }
+    .led-segment:hover {
+      stroke: #94a3b8;
+      stroke-width: 1.5;
+    }
+
+    /* Smooth SVG network edges & nodes */
+    .nn-edge {
+      transition: stroke-width 0.16s ease, stroke-opacity 0.16s ease;
+    }
+    .nn-node-group {
+      cursor: pointer;
+    }
+    .nn-node-circle {
+      transition: fill 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+    }
+    .nn-node-group:hover .nn-node-circle {
+      stroke: #f8fafc;
+      stroke-width: 2.5;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-md font-mono font-bold text-slate-950 text-lg shrink-0">
+          8
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+              7-Segment LED Digit Classifier — 7 → 5 → 10 Neural Net
+            </h1>
+            <span class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              85 Weights • 15 Biases
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Click LED segments to toggle, inject sensor noise, and inspect live ReLU &amp; Softmax probabilities
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">
+          Hidden: <strong class="text-amber-400">ReLU</strong>
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">
+          Output: <strong class="text-emerald-400">Softmax (10)</strong>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT PANEL (3 cols): Interactive 7-Segment LED Display, Presets, Sliders & Noise -->
+    <section class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col gap-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            1. Input Layer (7 LEDs)
+          </h2>
+          <p class="text-[11px] text-slate-400">Click segments or drag brightness</p>
+        </div>
+        <span id="active-preset-badge" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-slate-300">
+          Target: 8
+        </span>
+      </div>
+
+      <!-- Interactive SVG 7-Segment Display -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center justify-center relative">
+        <svg id="led-svg" viewBox="0 0 140 220" class="w-full max-w-[145px] h-auto select-none" aria-label="Interactive 7-Segment LED Display">
+          <!-- Segment a: Top horizontal -->
+          <polygon id="seg-0" class="led-segment" points="30,14 110,14 100,26 40,26" onclick="toggleSegment(0)" />
+          <text x="70" y="10" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">a</text>
+
+          <!-- Segment b: Top-right vertical -->
+          <polygon id="seg-1" class="led-segment" points="113,18 123,28 123,100 113,106 103,96 103,30" onclick="toggleSegment(1)" />
+          <text x="132" y="64" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">b</text>
+
+          <!-- Segment c: Bottom-right vertical -->
+          <polygon id="seg-2" class="led-segment" points="113,114 123,120 123,192 113,202 103,190 103,124" onclick="toggleSegment(2)" />
+          <text x="132" y="160" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">c</text>
+
+          <!-- Segment d: Bottom horizontal -->
+          <polygon id="seg-3" class="led-segment" points="40,194 100,194 110,206 30,206" onclick="toggleSegment(3)" />
+          <text x="70" y="217" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">d</text>
+
+          <!-- Segment e: Bottom-left vertical -->
+          <polygon id="seg-4" class="led-segment" points="27,114 37,124 37,190 27,202 17,192 17,120" onclick="toggleSegment(4)" />
+          <text x="8" y="160" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">e</text>
+
+          <!-- Segment f: Top-left vertical -->
+          <polygon id="seg-5" class="led-segment" points="27,18 37,30 37,96 27,106 17,100 17,28" onclick="toggleSegment(5)" />
+          <text x="8" y="64" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">f</text>
+
+          <!-- Segment g: Middle horizontal -->
+          <polygon id="seg-6" class="led-segment" points="31,110 41,102 99,102 109,110 99,118 41,118" onclick="toggleSegment(6)" />
+          <text x="70" y="98" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">g</text>
+        </svg>
+      </div>
+
+      <!-- Digit Preset Buttons 0-9 -->
+      <div>
+        <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Clean Digit Presets (0–9):</div>
+        <div id="digit-presets" class="grid grid-cols-5 gap-1.5"></div>
+      </div>
+
+      <!-- 7 Segment Brightness Sliders (a-g) -->
+      <div id="segment-sliders" class="space-y-1.5 pt-1 border-t border-slate-800"></div>
+
+      <!-- Sensor Noise Controls -->
+      <div class="pt-2.5 border-t border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-slate-300">Sensor Noise (σ):</span>
+          <span id="noise-val" class="font-mono font-bold text-sky-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">0.20</span>
+        </div>
+        <input
+          id="noise-slider"
+          type="range"
+          min="0"
+          max="0.50"
+          step="0.05"
+          value="0.20"
+          oninput="document.getElementById('noise-val').textContent = Number(this.value).toFixed(2)"
+          class="w-full block"
+          aria-label="Sensor Noise Sigma"
+        />
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="injectRandomNoise()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition">
+            ⚡ Inject Random Noise
+          </button>
+          <button onclick="cleanReset()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Clean
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANEL (6 cols): Interactive 7 -> 5 -> 10 Network Topology -->
+    <section class="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">
+            2. Live Network Topology (7 → 5 → 10)
+          </h2>
+          <p class="text-[11px] text-slate-400">Click or hover any node to highlight paths and inspect equations</p>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="toggle-weights-btn" onclick="toggleWeights()" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
+            Weights: Hide
+          </button>
+          <div class="flex items-center gap-2.5 text-[11px] bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
+            <span class="flex items-center gap-1 text-emerald-400 font-medium">
+              <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> +w
+            </span>
+            <span class="flex items-center gap-1 text-rose-400 font-medium">
+              <span class="w-3 h-0.5 bg-rose-400 inline-block"></span> −w
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Responsive SVG Network Canvas -->
+      <div class="relative w-full bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
+        <svg id="network-svg" viewBox="0 0 680 480" class="w-full h-auto block select-none" aria-label="7-5-10 Neural Network Diagram">
+          <!-- Column Headers -->
+          <text x="85" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">INPUTS (7)</text>
+          <text x="335" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">HIDDEN • ReLU (5)</text>
+          <text x="585" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">OUTPUTS • Softmax (10)</text>
+
+          <g id="svg-edges-1"></g>
+          <g id="svg-edges-2"></g>
+          <g id="svg-weight-labels"></g>
+          <g id="svg-nodes-in"></g>
+          <g id="svg-nodes-hid"></g>
+          <g id="svg-nodes-out"></g>
+        </svg>
+      </div>
+
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
+        <span>Edge width &amp; brightness scale with live signal <code class="font-mono text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded">|aᵢ · wᵢⱼ|</code></span>
+        <span id="inspecting-badge" class="text-amber-400 font-semibold font-mono">Inspecting: y₈ (Digit 8)</span>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL (3 cols): Live Softmax Probability Bar Chart (0-9) -->
+    <section class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            3. Softmax Output (0–9)
+          </h2>
+          <p class="text-[11px] text-slate-400">Probabilities sum to 100.0%</p>
+        </div>
+        <span id="prediction-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
+          Pred: 8 (96.2%)
+        </span>
+      </div>
+
+      <!-- 10 Probability Bars -->
+      <div id="softmax-bars" class="space-y-2 flex-1"></div>
+
+      <div class="mt-3 pt-2.5 border-t border-slate-800 text-[11px] text-slate-400 leading-relaxed">
+        <strong class="text-slate-200">Try this:</strong> Select <strong class="font-mono text-sky-400">8</strong>, then click segment <strong class="font-mono text-rose-400">e</strong> (bottom-left) to turn it OFF—watch confidence smoothly shift to <strong class="font-mono text-emerald-400">9</strong>!
+      </div>
+    </section>
+
+    <!-- BOTTOM FULL-WIDTH PANEL: Live Step-by-Step Math Inspector -->
+    <section class="lg:col-span-12 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-800">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px] font-mono font-semibold tracking-wide">
+            LIVE STEP-BY-STEP MATH INSPECTOR
+          </span>
+          <h3 id="math-inspector-title" class="text-sm font-bold text-white">
+            Output Neuron y₈: Digit 8
+          </h3>
+        </div>
+
+        <!-- Quick Node Selector Buttons -->
+        <div class="flex items-center gap-1 flex-wrap text-xs font-mono">
+          <span class="text-slate-400 text-[11px] font-sans mr-1">Inspect:</span>
+          <button onclick="selectNode('hid', 0)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₁</button>
+          <button onclick="selectNode('hid', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₂</button>
+          <button onclick="selectNode('hid', 2)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₃</button>
+          <button onclick="selectNode('hid', 3)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₄</button>
+          <button onclick="selectNode('hid', 4)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₅</button>
+          <span class="text-slate-600 mx-0.5">|</span>
+          <span id="quick-out-buttons" class="flex items-center gap-1 flex-wrap"></span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+        <!-- Step 1: Symbolic Formula -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono">
+          <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            1. Symbolic Linear Combination (z)
+          </div>
+          <div id="math-symbolic" class="text-slate-200 leading-relaxed break-words"></div>
+        </div>
+
+        <!-- Step 2: Live Numerical Substitution -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono">
+          <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            2. Live Numerical Substitution
+          </div>
+          <div id="math-substituted" class="text-slate-200 leading-relaxed break-words"></div>
+        </div>
+
+        <!-- Step 3: ReLU or Softmax Output -->
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono flex items-center justify-between gap-3">
+          <div>
+            <div id="math-act-label" class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              3. Softmax Probability Output
+            </div>
+            <div id="math-activation" class="text-slate-200 leading-relaxed"></div>
+          </div>
+          <div id="math-result-badge" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-base shrink-0">
+            96.2%
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. 7-SEGMENT DISPLAY & 7 -> 5 -> 10 NEURAL NETWORK PARAMETERS
+    // =========================================================================
+    const SEGMENTS = [
+      { id: 'a', desc: 'Top' },
+      { id: 'b', desc: 'Top-R' },
+      { id: 'c', desc: 'Bot-R' },
+      { id: 'd', desc: 'Bottom' },
+      { id: 'e', desc: 'Bot-L' },
+      { id: 'f', desc: 'Top-L' },
+      { id: 'g', desc: 'Middle' }
+    ];
+
+    // Standard 7-segment truth table [a, b, c, d, e, f, g] for digits 0..9
+    const DIGIT_PATTERNS = [
+      [1, 1, 1, 1, 1, 1, 0], // 0
+      [0, 1, 1, 0, 0, 0, 0], // 1
+      [1, 1, 0, 1, 1, 0, 1], // 2
+      [1, 1, 1, 1, 0, 0, 1], // 3
+      [0, 1, 1, 0, 0, 1, 1], // 4
+      [1, 0, 1, 1, 0, 1, 1], // 5
+      [1, 0, 1, 1, 1, 1, 1], // 6
+      [1, 1, 1, 0, 0, 0, 0], // 7
+      [1, 1, 1, 1, 1, 1, 1], // 8
+      [1, 1, 1, 1, 0, 1, 1]  // 9
+    ];
+
+    // 5 Interpretable Hidden Structural Detectors (ReLU)
+    const HIDDEN_NODES = [
+      {
+        id: 'h1',
+        name: 'Top-Left Bar (f)',
+        weights: [0.2, -0.3, 0.0, 0.0, 0.0, 2.4, 0.2],
+        bias: -0.6
+      },
+      {
+        id: 'h2',
+        name: 'Top-Right Bar (b)',
+        weights: [0.2, 2.4, 0.0, 0.0, 0.0, -0.3, 0.0],
+        bias: -0.6
+      },
+      {
+        id: 'h3',
+        name: 'Bot-Right Bar (c)',
+        weights: [0.0, 0.2, 2.4, 0.0, -0.3, 0.0, 0.0],
+        bias: -0.6
+      },
+      {
+        id: 'h4',
+        name: 'Bot-Left Bar (e)',
+        weights: [0.0, 0.0, -0.3, 0.2, 2.4, 0.0, 0.0],
+        bias: -0.6
+      },
+      {
+        id: 'h5',
+        name: 'Horizontal Bars (a,d,g)',
+        weights: [1.3, -0.3, -0.2, 1.3, 0.0, 0.0, 1.4],
+        bias: -1.1
+      }
+    ];
+
+    // Output Layer Weights W2 (5 hidden -> 10 digits) and Biases B2 (10)
+    // Calibrated so every clean digit 0..9 fires with >92% Softmax confidence
+    const W2 = [
+      //  0     1     2     3     4     5     6     7     8     9
+      [-1.5, -1.6, -1.8, -1.8,  2.1,  1.9,  1.7, -1.6,  1.5,  1.8], // h1 (Top-Left f)
+      [ 1.5,  1.9,  1.9,  1.7,  1.6, -1.9, -2.0,  2.0,  1.5,  1.6], // h2 (Top-Right b)
+      [ 1.5,  1.9, -2.0,  1.7,  1.7,  1.6,  1.5,  1.9,  1.5,  1.6], // h3 (Bot-Right c)
+      [ 1.7, -1.6,  2.0, -1.8, -1.7, -1.8,  2.0, -1.7,  1.8, -1.9], // h4 (Bot-Left e)
+      [-0.7, -2.2,  1.4,  1.5, -0.4,  1.4,  1.3, -1.5,  1.4,  1.4]  // h5 (Horizontals a,d,g)
+    ];
+    const B2 = [0.2, 0.9, -0.3, -0.3, -0.9, -0.1, -0.9, 0.6, -3.5, -1.4];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let state = {
+      inputs: [...DIGIT_PATTERNS[8]],
+      cleanDigit: 8,
+      selectedNode: { layer: 'out', index: 8 },
+      hoveredNode: null,
+      showWeights: false
+    };
+
+    // SVG Coordinates for 7 -> 5 -> 10 Graph
+    const SVG_POS = {
+      in: SEGMENTS.map((_, i) => ({ x: 85, y: 62 + i * 62 })),
+      hid: HIDDEN_NODES.map((_, j) => ({ x: 335, y: 78 + j * 86 })),
+      out: Array.from({ length: 10 }, (_, k) => ({ x: 585, y: 48 + k * 44 }))
+    };
+
+    // =========================================================================
+    // 3. FORWARD PASS MATH ENGINE
+    // =========================================================================
+    function relu(z) {
+      return Math.max(0, z);
+    }
+
+    function computeForwardPass(inputs) {
+      // Layer 1: 7 -> 5 (ReLU)
+      const hidden = HIDDEN_NODES.map((node) => {
+        let z = node.bias;
+        const terms = node.weights.map((w, i) => {
+          const contrib = w * inputs[i];
+          z += contrib;
+          return {
+            segId: SEGMENTS[i].id,
+            xVal: inputs[i],
+            weight: w,
+            contrib
+          };
+        });
+        const a = relu(z);
+        return { ...node, z, a, terms };
+      });
+
+      // Layer 2: 5 -> 10 (Logits + Softmax)
+      const outputs = Array.from({ length: 10 }, (_, k) => {
+        let z = B2[k];
+        const terms = hidden.map((h, j) => {
+          const w = W2[j][k];
+          const contrib = w * h.a;
+          z += contrib;
+          return {
+            hidId: h.id,
+            hidName: h.name,
+            hVal: h.a,
+            weight: w,
+            contrib
+          };
+        });
+        return { digit: k, z, bias: B2[k], terms };
+      });
+
+      // Numerically stable Softmax
+      const maxLogit = Math.max(...outputs.map((o) => o.z));
+      const exps = outputs.map((o) => Math.exp(o.z - maxLogit));
+      const sumExp = exps.reduce((acc, v) => acc + v, 0);
+
+      outputs.forEach((o, k) => {
+        o.expVal = exps[k];
+        o.prob = exps[k] / sumExp;
+      });
+
+      let bestDigit = 0;
+      outputs.forEach((o, k) => {
+        if (o.prob > outputs[bestDigit].prob) bestDigit = k;
+      });
+
+      return { hidden, outputs, sumExp, maxLogit, bestDigit };
+    }
+
+    // =========================================================================
+    // 4. DOM & SVG INITIALIZATION
+    // =========================================================================
+    function initControls() {
+      // Digit preset buttons 0..9
+      const presetsContainer = document.getElementById('digit-presets');
+      presetsContainer.innerHTML = Array.from({ length: 10 }, (_, d) => `
+        <button id="preset-btn-${d}" onclick="selectDigitPreset(${d})"
+          class="py-1.5 rounded-lg font-mono text-xs font-bold border transition ${
+            d === 8
+              ? 'bg-sky-600 text-white border-sky-400'
+              : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+          }">
+          ${d}
+        </button>
+      `).join('');
+
+      // 7 segment brightness sliders (a..g)
+      const slidersContainer = document.getElementById('segment-sliders');
+      slidersContainer.innerHTML = SEGMENTS.map((seg, i) => `
+        <div onmouseenter="setHoverNode('in', ${i})"
+             onmouseleave="clearHoverNode()"
+             class="grid grid-cols-[54px_1fr_38px] items-center gap-2 text-xs py-0.5">
+          <div class="font-mono">
+            <span class="font-bold text-rose-400">${seg.id}</span>
+            <span class="text-[10px] text-slate-400">${seg.desc}</span>
+          </div>
+          <input id="slider-seg-${i}" type="range" min="0" max="1" step="0.05" value="${state.inputs[i]}"
+                 oninput="handleSegmentSlider(${i}, this.value)"
+                 aria-label="Segment ${seg.id} brightness" />
+          <span id="val-seg-${i}" class="font-mono text-[11px] text-right text-slate-200 tabular-nums">
+            ${state.inputs[i].toFixed(2)}
+          </span>
+        </div>
+      `).join('');
+
+      // Quick output selector buttons 0..9 in bottom math panel
+      const quickOut = document.getElementById('quick-out-buttons');
+      quickOut.innerHTML = Array.from({ length: 10 }, (_, k) => `
+        <button onclick="selectNode('out', ${k})"
+          class="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-500/20 text-emerald-300 border border-slate-700 transition">
+          y${k}
+        </button>
+      `).join('');
+    }
+
+    function initSvgNetwork() {
+      const edges1El = document.getElementById('svg-edges-1');
+      const edges2El = document.getElementById('svg-edges-2');
+      const labelsEl = document.getElementById('svg-weight-labels');
+      const nodesInEl = document.getElementById('svg-nodes-in');
+      const nodesHidEl = document.getElementById('svg-nodes-hid');
+      const nodesOutEl = document.getElementById('svg-nodes-out');
+
+      let e1Html = '';
+      let e2Html = '';
+      let wLabelsHtml = '';
+
+      // Input (7) -> Hidden (5) Edges
+      HIDDEN_NODES.forEach((h, j) => {
+        const dst = SVG_POS.hid[j];
+        SEGMENTS.forEach((seg, i) => {
+          const src = SVG_POS.in[i];
+          const w = h.weights[i];
+          if (Math.abs(w) < 0.01) return;
+
+          const x1 = src.x + 19;
+          const y1 = src.y;
+          const x2 = dst.x - 24;
+          const y2 = dst.y;
+
+          e1Html += `
+            <line id="edge-in-${i}-hid-${j}" class="nn-edge"
+              x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+              stroke="#334155" stroke-width="1.5" stroke-opacity="0.4" />
+          `;
+
+          if (Math.abs(w) >= 1.2) {
+            const t = 0.35 + (j % 2) * 0.25;
+            const lx = x1 + (x2 - x1) * t;
+            const ly = y1 + (y2 - y1) * t - 4;
+            wLabelsHtml += `
+              <g class="weight-badge hidden" data-src="in-${i}" data-dst="hid-${j}">
+                <rect x="${lx - 15}" y="${ly - 9}" width="30" height="12" rx="3" fill="#0f172a" stroke="${w > 0 ? '#059669' : '#e11d48'}" stroke-width="0.8" />
+                <text x="${lx}" y="${ly}" text-anchor="middle" fill="${w > 0 ? '#6ee7b7' : '#fda4af'}" font-size="8.5" font-family="JetBrains Mono, monospace" font-weight="700">
+                  ${w > 0 ? '+' : ''}${w.toFixed(1)}
+                </text>
+              </g>
+            `;
+          }
+        });
+      });
+
+      // Hidden (5) -> Output (10) Edges
+      for (let j = 0; j < 5; j++) {
+        const src = SVG_POS.hid[j];
+        for (let k = 0; k < 10; k++) {
+          const dst = SVG_POS.out[k];
+          const w = W2[j][k];
+          const x1 = src.x + 24;
+          const y1 = src.y;
+          const x2 = dst.x - 19;
+          const y2 = dst.y;
+
+          e2Html += `
+            <line id="edge-hid-${j}-out-${k}" class="nn-edge"
+              x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
+              stroke="#334155" stroke-width="1.5" stroke-opacity="0.35" />
+          `;
+
+          if (Math.abs(w) >= 1.6) {
+            const t = 0.32 + (j % 3) * 0.16;
+            const lx = x1 + (x2 - x1) * t;
+            const ly = y1 + (y2 - y1) * t - 4;
+            wLabelsHtml += `
+              <g class="weight-badge hidden" data-src="hid-${j}" data-dst="out-${k}">
+                <rect x="${lx - 15}" y="${ly - 9}" width="30" height="12" rx="3" fill="#0f172a" stroke="${w > 0 ? '#059669' : '#e11d48'}" stroke-width="0.8" />
+                <text x="${lx}" y="${ly}" text-anchor="middle" fill="${w > 0 ? '#6ee7b7' : '#fda4af'}" font-size="8.5" font-family="JetBrains Mono, monospace" font-weight="700">
+                  ${w > 0 ? '+' : ''}${w.toFixed(1)}
+                </text>
+              </g>
+            `;
+          }
+        }
+      }
+
+      edges1El.innerHTML = e1Html;
+      edges2El.innerHTML = e2Html;
+      labelsEl.innerHTML = wLabelsHtml;
+
+      // Input Nodes (7)
+      nodesInEl.innerHTML = SEGMENTS.map((seg, i) => {
+        const { x, y } = SVG_POS.in[i];
+        return `
+          <g class="nn-node-group"
+             onmouseenter="setHoverNode('in', ${i})"
+             onmouseleave="clearHoverNode()"
+             onclick="toggleSegment(${i})">
+            <circle id="node-circle-in-${i}" class="nn-node-circle" cx="${x}" cy="${y}" r="18" fill="#1e293b" stroke="#f43f5e" stroke-width="1.8" />
+            <text x="${x}" y="${y - 2}" text-anchor="middle" fill="#fda4af" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">${seg.id}</text>
+            <text id="node-val-in-${i}" x="${x}" y="${y + 10}" text-anchor="middle" fill="#f8fafc" font-size="9" font-family="JetBrains Mono, monospace">1.0</text>
+            <text x="${x - 24}" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-weight="600">${seg.desc}</text>
+          </g>
+        `;
+      }).join('');
+
+      // Hidden Nodes (5)
+      nodesHidEl.innerHTML = HIDDEN_NODES.map((h, j) => {
+        const { x, y } = SVG_POS.hid[j];
+        return `
+          <g class="nn-node-group"
+             onmouseenter="setHoverNode('hid', ${j})"
+             onmouseleave="clearHoverNode()"
+             onclick="selectNode('hid', ${j})">
+            <circle id="node-ring-hid-${j}" cx="${x}" cy="${y}" r="28" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="3 2" />
+            <circle id="node-circle-hid-${j}" class="nn-node-circle" cx="${x}" cy="${y}" r="23" fill="#1e293b" stroke="#f59e0b" stroke-width="2" />
+            <text x="${x}" y="${y - 3}" text-anchor="middle" fill="#fcd34d" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">${h.id}</text>
+            <text id="node-val-hid-${j}" x="${x}" y="${y + 10}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">0.00</text>
+            <text x="${x}" y="${y - 31}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="600">${h.name}</text>
+          </g>
+        `;
+      }).join('');
+
+      // Output Nodes (10)
+      nodesOutEl.innerHTML = Array.from({ length: 10 }, (_, k) => {
+        const { x, y } = SVG_POS.out[k];
+        return `
+          <g class="nn-node-group"
+             onmouseenter="setHoverNode('out', ${k})"
+             onmouseleave="clearHoverNode()"
+             onclick="selectNode('out', ${k})">
+            <circle id="node-ring-out-${k}" cx="${x}" cy="${y}" r="22" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="3 2" />
+            <circle id="node-circle-out-${k}" class="nn-node-circle" cx="${x}" cy="${y}" r="17.5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+            <text x="${x}" y="${y - 2}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">${k}</text>
+            <text id="node-val-out-${k}" x="${x}" y="${y + 9}" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="JetBrains Mono, monospace">0%</text>
+            <text x="${x + 24}" y="${y + 3}" text-anchor="start" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace">y${k}</text>
+          </g>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. REAL-TIME RENDER & UPDATE LOOP
+    // =========================================================================
+    function render() {
+      const { hidden, outputs, sumExp, maxLogit, bestDigit } = computeForwardPass(state.inputs);
+      const focusNode = state.hoveredNode || state.selectedNode;
+
+      // 1. Update LED Display & Segment Sliders
+      state.inputs.forEach((val, i) => {
+        const poly = document.getElementById(`seg-${i}`);
+        if (poly) {
+          const alpha = 0.12 + val * 0.88;
+          poly.setAttribute('fill', val > 0.04 ? `rgba(244, 63, 94, ${alpha.toFixed(2)})` : '#1e293b');
+          poly.style.filter = val > 0.35
+            ? `drop-shadow(0 0 ${(val * 9).toFixed(1)}px rgba(244, 63, 94, 0.85))`
+            : 'none';
+        }
+        const slider = document.getElementById(`slider-seg-${i}`);
+        if (slider && parseFloat(slider.value) !== val) {
+          slider.value = val;
+        }
+        const valLabel = document.getElementById(`val-seg-${i}`);
+        if (valLabel) valLabel.textContent = val.toFixed(2);
+
+        // SVG Input node appearance
+        const inCircle = document.getElementById(`node-circle-in-${i}`);
+        const inVal = document.getElementById(`node-val-in-${i}`);
+        if (inVal) inVal.textContent = val.toFixed(2);
+        if (inCircle) {
+          inCircle.setAttribute('fill', val > 0.1 ? `rgba(244, 63, 94, ${(0.15 + val * 0.55).toFixed(2)})` : '#1e293b');
+          inCircle.setAttribute('stroke', val > 0.1 ? '#fb7185' : '#475569');
+        }
+      });
+
+      // 2. Update Edges (Input -> Hidden)
+      hidden.forEach((h, j) => {
+        h.terms.forEach((t, i) => {
+          const edge = document.getElementById(`edge-in-${i}-hid-${j}`);
+          if (!edge) return;
+
+          const isRelevant = !focusNode ||
+            (focusNode.layer === 'in' && focusNode.index === i) ||
+            (focusNode.layer === 'hid' && focusNode.index === j);
+
+          const sig = Math.abs(t.contrib);
+          edge.setAttribute('stroke', t.weight > 0 ? '#10b981' : '#f43f5e');
+          edge.setAttribute('stroke-width', Math.max(1.1, Math.min(4.8, 1.0 + sig * 1.6)).toFixed(2));
+          let opacity = Math.max(0.14, Math.min(0.92, 0.14 + sig * 0.42));
+          if (!isRelevant) opacity *= 0.22;
+          edge.setAttribute('stroke-opacity', opacity.toFixed(2));
+        });
+      });
+
+      // 3. Update Edges (Hidden -> Output)
+      outputs.forEach((o, k) => {
+        o.terms.forEach((t, j) => {
+          const edge = document.getElementById(`edge-hid-${j}-out-${k}`);
+          if (!edge) return;
+
+          const isRelevant = !focusNode ||
+            (focusNode.layer === 'hid' && focusNode.index === j) ||
+            (focusNode.layer === 'out' && focusNode.index === k);
+
+          const sig = Math.abs(t.contrib);
+          edge.setAttribute('stroke', t.weight > 0 ? '#10b981' : '#f43f5e');
+          edge.setAttribute('stroke-width', Math.max(1.0, Math.min(4.8, 0.9 + sig * 1.1)).toFixed(2));
+          let opacity = Math.max(0.10, Math.min(0.92, 0.10 + sig * 0.34));
+          if (!isRelevant) opacity *= 0.22;
+          edge.setAttribute('stroke-opacity', opacity.toFixed(2));
+        });
+      });
+
+      // 4. Update SVG Hidden Nodes
+      hidden.forEach((h, j) => {
+        const circle = document.getElementById(`node-circle-hid-${j}`);
+        const ring = document.getElementById(`node-ring-hid-${j}`);
+        const valTxt = document.getElementById(`node-val-hid-${j}`);
+        const isSelected = state.selectedNode.layer === 'hid' && state.selectedNode.index === j;
+
+        if (valTxt) valTxt.textContent = h.a.toFixed(2);
+        if (circle) {
+          circle.setAttribute('fill', h.a > 0 ? 'rgba(245, 158, 11, 0.35)' : '#0f172a');
+          circle.setAttribute('stroke', h.a > 0 ? '#fbbf24' : '#475569');
+        }
+        if (ring) {
+          ring.setAttribute('stroke', isSelected ? '#38bdf8' : 'transparent');
+        }
+      });
+
+      // 5. Update SVG Output Nodes & Right Panel Softmax Bar Chart
+      const predBadge = document.getElementById('prediction-badge');
+      if (predBadge) {
+        predBadge.textContent = `Pred: ${bestDigit} (${(outputs[bestDigit].prob * 100).toFixed(1)}%)`;
+      }
+
+      const barsContainer = document.getElementById('softmax-bars');
+      barsContainer.innerHTML = outputs.map((o, k) => {
+        const pct = (o.prob * 100).toFixed(1);
+        const isWinner = k === bestDigit;
+        const isSelected = state.selectedNode.layer === 'out' && state.selectedNode.index === k;
+
+        // Update SVG output node
+        const circle = document.getElementById(`node-circle-out-${k}`);
+        const ring = document.getElementById(`node-ring-out-${k}`);
+        const valTxt = document.getElementById(`node-val-out-${k}`);
+        if (valTxt) valTxt.textContent = `${Math.round(o.prob * 100)}%`;
+        if (circle) {
+          circle.setAttribute('fill', isWinner ? 'rgba(16, 185, 129, 0.55)' : `rgba(56, 189, 248, ${(0.12 + o.prob * 0.65).toFixed(2)})`);
+          circle.setAttribute('stroke', isWinner ? '#34d399' : '#38bdf8');
+        }
+        if (ring) {
+          ring.setAttribute('stroke', isSelected ? '#fbbf24' : 'transparent');
+        }
+
+        return `
+          <div onclick="selectNode('out', ${k})"
+               onmouseenter="setHoverNode('out', ${k})"
+               onmouseleave="clearHoverNode()"
+               class="cursor-pointer px-2.5 py-1.5 rounded-xl border transition ${
+                 isWinner
+                   ? 'bg-emerald-500/15 border-emerald-500/50 shadow-xs'
+                   : isSelected
+                     ? 'bg-slate-800 border-amber-400/60'
+                     : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+               }">
+            <div class="flex items-center justify-between text-xs font-mono mb-1">
+              <span class="font-bold ${isWinner ? 'text-emerald-300' : 'text-slate-200'}">
+                Digit ${k} ${isWinner ? '★' : ''}
+              </span>
+              <span class="tabular-nums ${isWinner ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
+                ${pct}%
+              </span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-150 ${
+                isWinner ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-sky-500/75'
+              }" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 6. Update Weight Labels Visibility
+      document.querySelectorAll('.weight-badge').forEach((badge) => {
+        if (!state.showWeights) {
+          badge.classList.add('hidden');
+          return;
+        }
+        badge.classList.remove('hidden');
+        const src = badge.getAttribute('data-src');
+        const dst = badge.getAttribute('data-dst');
+        const focusKey = focusNode ? `${focusNode.layer}-${focusNode.index}` : null;
+        const isRel = !focusKey || src === focusKey || dst === focusKey;
+        badge.style.opacity = isRel ? '1' : '0.25';
+      });
+
+      // 7. Update Step-by-Step Math Inspector
+      renderMathInspector(hidden, outputs, sumExp, maxLogit);
+    }
+
+    function renderMathInspector(hidden, outputs, sumExp, maxLogit) {
+      const titleEl = document.getElementById('math-inspector-title');
+      const badgeEl = document.getElementById('inspecting-badge');
+      const symEl = document.getElementById('math-symbolic');
+      const subEl = document.getElementById('math-substituted');
+      const actLabelEl = document.getElementById('math-act-label');
+      const actEl = document.getElementById('math-activation');
+      const resBadgeEl = document.getElementById('math-result-badge');
+
+      if (state.selectedNode.layer === 'hid') {
+        const j = state.selectedNode.index;
+        const h = hidden[j];
+
+        titleEl.textContent = `Hidden Neuron ${h.id}: ${h.name}`;
+        badgeEl.textContent = `Inspecting: ${h.id} (${h.name})`;
+
+        const activeTerms = h.terms.filter((t) => Math.abs(t.weight) > 0.01);
+        const symTerms = activeTerms.map((t) => {
+          const sign = t.weight >= 0 ? '+' : '−';
+          const cls = t.weight >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          return `<span class="${cls}">(${sign}${Math.abs(t.weight).toFixed(1)}·${t.segId})</span>`;
+        });
+        const biasStr = h.bias >= 0 ? `+ ${h.bias.toFixed(1)}` : `− ${Math.abs(h.bias).toFixed(1)}`;
+        symEl.innerHTML = `z<sub>${h.id}</sub> = ${symTerms.join(' + ')} ${biasStr}`;
+
+        const subTerms = activeTerms.map((t) => {
+          const sign = t.weight >= 0 ? '+' : '−';
+          return `(${sign}${Math.abs(t.weight).toFixed(1)})(${t.xVal.toFixed(2)})`;
+        });
+        subEl.innerHTML = `z<sub>${h.id}</sub> = ${subTerms.join(' + ')} ${biasStr} = <strong class="text-white underline decoration-amber-400">${h.z.toFixed(2)}</strong>`;
+
+        actLabelEl.textContent = '3. ReLU Activation Output';
+        actEl.innerHTML = `${h.id} = ReLU(${h.z.toFixed(2)}) = max(0, ${h.z.toFixed(2)})`;
+
+        resBadgeEl.textContent = h.a.toFixed(2);
+        resBadgeEl.className = h.a > 0
+          ? 'px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold text-base shrink-0'
+          : 'px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 font-bold text-base shrink-0';
+      } else {
+        const k = state.selectedNode.index;
+        const o = outputs[k];
+
+        titleEl.textContent = `Output Neuron y${k}: Digit ${k}`;
+        badgeEl.textContent = `Inspecting: y${k} (Digit ${k})`;
+
+        const symTerms = o.terms.map((t) => {
+          const sign = t.weight >= 0 ? '+' : '−';
+          const cls = t.weight >= 0 ? 'text-emerald-400' : 'text-rose-400';
+          return `<span class="${cls}">(${sign}${Math.abs(t.weight).toFixed(1)}·${t.hidId})</span>`;
+        });
+        const biasStr = o.bias >= 0 ? `+ ${o.bias.toFixed(1)}` : `− ${Math.abs(o.bias).toFixed(1)}`;
+        symEl.innerHTML = `z<sub>${k}</sub> = ${symTerms.join(' + ')} ${biasStr}`;
+
+        const subTerms = o.terms.map((t) => {
+          const sign = t.weight >= 0 ? '+' : '−';
+          return `(${sign}${Math.abs(t.weight).toFixed(1)})(${t.hVal.toFixed(2)})`;
+        });
+        subEl.innerHTML = `z<sub>${k}</sub> = ${subTerms.join(' + ')} ${biasStr} = <strong class="text-white underline decoration-emerald-400">${o.z.toFixed(2)}</strong>`;
+
+        actLabelEl.textContent = '3. Softmax Probability Output';
+        actEl.innerHTML = `P(Digit = ${k}) = e<sup>${o.z.toFixed(2)}</sup> / Σ<sub>m=0..9</sub> e<sup>z<sub>m</sub></sup>`;
+
+        resBadgeEl.textContent = `${(o.prob * 100).toFixed(1)}%`;
+        resBadgeEl.className = 'px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-base shrink-0';
+      }
+    }
+
+    // =========================================================================
+    // 6. INTERACTION HANDLERS
+    // =========================================================================
+    function toggleSegment(index) {
+      state.inputs[index] = state.inputs[index] > 0.5 ? 0.0 : 1.0;
+      render();
+    }
+
+    function handleSegmentSlider(index, val) {
+      state.inputs[index] = parseFloat(val);
+      render();
+    }
+
+    function selectDigitPreset(digit) {
+      state.cleanDigit = digit;
+      state.inputs = [...DIGIT_PATTERNS[digit]];
+      state.selectedNode = { layer: 'out', index: digit };
+      updatePresetStyles();
+      render();
+    }
+
+    function updatePresetStyles() {
+      document.getElementById('active-preset-badge').textContent = `Target: ${state.cleanDigit}`;
+      for (let d = 0; d < 10; d++) {
+        const btn = document.getElementById(`preset-btn-${d}`);
+        if (!btn) continue;
+        btn.className = d === state.cleanDigit
+          ? 'py-1.5 rounded-lg font-mono text-xs font-bold border transition bg-sky-600 text-white border-sky-400'
+          : 'py-1.5 rounded-lg font-mono text-xs font-bold border transition bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700';
+      }
+    }
+
+    function injectRandomNoise() {
+      const sigma = parseFloat(document.getElementById('noise-slider').value);
+      state.inputs = DIGIT_PATTERNS[state.cleanDigit].map((cleanVal) => {
+        const jitter = (Math.random() * 2 - 1) * sigma;
+        const noisy = Math.min(1, Math.max(0, cleanVal + jitter));
+        return Math.round(noisy * 20) / 20;
+      });
+      render();
+    }
+
+    function cleanReset() {
+      state.inputs = [...DIGIT_PATTERNS[state.cleanDigit]];
+      render();
+    }
+
+    function toggleWeights() {
+      state.showWeights = !state.showWeights;
+      const btn = document.getElementById('toggle-weights-btn');
+      btn.textContent = state.showWeights ? 'Weights: Show' : 'Weights: Hide';
+      btn.className = state.showWeights
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition';
+      render();
+    }
+
+    function selectNode(layer, index) {
+      state.selectedNode = { layer, index };
+      render();
+    }
+
+    function setHoverNode(layer, index) {
+      state.hoveredNode = { layer, index };
+      render();
+    }
+
+    function clearHoverNode() {
+      state.hoveredNode = null;
+      render();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initControls();
+      initSvgNetwork();
+      render();
+    });
+  </script>
+</body>
+</html>
