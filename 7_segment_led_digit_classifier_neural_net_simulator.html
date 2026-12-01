@@ -4,981 +4,1653 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>7-Segment LED Digit Classifier (7 → 5 → 10)</title>
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Inter & JetBrains Mono Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          }
-        }
-      }
-    }
-  </script>
   <style>
-    /* Sleek dark-slate range sliders */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 5px;
-      border-radius: 999px;
-      background: #334155;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      height: 15px;
-      width: 15px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #0f172a;
-      margin-top: -5px;
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
-      transition: transform 0.12s ease, background-color 0.12s ease;
-    }
-    input[type="range"]:hover::-webkit-slider-thumb {
-      transform: scale(1.16);
-      background: #7dd3fc;
-    }
-    input[type="range"]::-moz-range-track {
-      height: 5px;
-      border-radius: 999px;
-      background: #334155;
-    }
-    input[type="range"]::-moz-range-thumb {
-      height: 15px;
-      width: 15px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #0f172a;
+    :root {
+      --bg-app: #090d16;
+      --bg-panel: #111827;
+      --bg-inset: #0b1120;
+      --border: #1e293b;
+      --border-light: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-sky: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-rose: #f43f5e;
+      --accent-amber: #f59e0b;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    /* Interactive 7-segment LED polygons */
-    .led-segment {
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Header */
+    header {
+      background: rgba(17, 24, 39, 0.92);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+
+    .header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      color: #090d16;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill strong {
+      font-weight: 700;
+    }
+
+    .text-emerald { color: var(--accent-emerald); }
+    .text-sky { color: var(--accent-sky); }
+    .text-amber { color: var(--accent-amber); }
+    .text-rose { color: var(--accent-rose); }
+
+    /* Buttons */
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 7px 12px;
+      border: 1px solid var(--border-light);
+      background: #1e293b;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    button:hover {
+      background: #334155;
+      border-color: #475569;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    button.btn-primary:hover {
+      background: #0369a1;
+    }
+
+    button.btn-amber {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    button.btn-amber:hover {
+      background: rgba(245, 158, 11, 0.28);
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px 20px 24px;
+      display: grid;
+      grid-template-columns: 295px minmax(460px, 1fr) 280px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .workspace {
+        grid-template-columns: 1fr 1fr;
+      }
+      .panel-network {
+        grid-column: 1 / -1;
+        order: -1;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .card-subtitle {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Left Panel: LED & Sliders */
+    .led-display-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .led-seg {
       cursor: pointer;
       transition: fill 0.12s ease, filter 0.12s ease, stroke 0.12s ease;
     }
-    .led-segment:hover {
-      stroke: #94a3b8;
+
+    .led-seg:hover {
+      stroke: #cbd5e1;
       stroke-width: 1.5;
     }
 
-    /* Smooth SVG network edges & nodes */
-    .nn-edge {
-      transition: stroke-width 0.16s ease, stroke-opacity 0.16s ease;
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-    .nn-node-group {
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .preset-btn {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 6px 0;
+      text-align: center;
+      border-radius: 8px;
+    }
+
+    .preset-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
+    }
+
+    .sliders-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 58px 1fr 38px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+
+    .seg-tag {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #fb7185;
+    }
+
+    .seg-hint {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-left: 3px;
+    }
+
+    .val-readout {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      text-align: right;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
       cursor: pointer;
     }
-    .nn-node-circle {
-      transition: fill 0.16s ease, stroke 0.16s ease, stroke-width 0.16s ease;
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
     }
-    .nn-node-group:hover .nn-node-circle {
-      stroke: #f8fafc;
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-sky);
+      border: 2px solid #090d16;
+      margin-top: -5.5px;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]:hover::-webkit-slider-thumb {
+      transform: scale(1.15);
+    }
+
+    .noise-actions {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Center Panel: SVG Network */
+    .network-canvas-wrap {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    #network-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+    }
+
+    .nn-edge {
+      transition: stroke-width 0.14s ease, stroke-opacity 0.14s ease;
+    }
+
+    .nn-node {
+      cursor: pointer;
+    }
+
+    .nn-node circle.main-circle {
+      transition: fill 0.14s ease, stroke 0.14s ease, stroke-width 0.14s ease;
+    }
+
+    .nn-node:hover circle.main-circle {
+      stroke: #ffffff;
       stroke-width: 2.5;
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    /* Right Panel: Softmax Bars */
+    .pred-badge {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .softmax-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .softmax-item {
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .softmax-item:hover {
+      border-color: var(--border-light);
+    }
+
+    .softmax-item.winner {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.55);
+    }
+
+    .softmax-item.selected {
+      box-shadow: 0 0 0 1.5px var(--accent-amber);
+    }
+
+    .softmax-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-bottom: 5px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent-sky);
+      transition: width 0.15s ease, background-color 0.15s ease;
+    }
+
+    .softmax-item.winner .bar-fill {
+      background: linear-gradient(90deg, #10b981, #34d399);
+    }
+
+    /* Bottom Panel: Math Inspector */
+    .math-container {
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 20px 28px;
+    }
+
+    .math-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.9fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 960px) {
+      .math-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .math-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .math-box-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .math-expr {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: #e2e8f0;
+      word-break: break-word;
+      line-height: 1.55;
+    }
+
+    .math-result-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .math-final-pill {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      white-space: nowrap;
+    }
+
+    .math-final-pill.amber {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .math-final-pill.muted {
+      background: #1e293b;
+      border-color: #334155;
+      color: #94a3b8;
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200 min-h-screen flex flex-col">
+<body>
 
-  <!-- Top Header -->
-  <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
-    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-md font-mono font-bold text-slate-950 text-lg shrink-0">
-          8
-        </div>
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">8</div>
         <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
-              7-Segment LED Digit Classifier — 7 → 5 → 10 Neural Net
-            </h1>
-            <span class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30">
-              85 Weights • 15 Biases
-            </span>
-          </div>
-          <p class="text-xs text-slate-400">
-            Click LED segments to toggle, inject sensor noise, and inspect live ReLU &amp; Softmax probabilities
-          </p>
+          <h1>7-Segment LED Digit Classifier (7 → 5 → 10)</h1>
+          <p>Interactive neural network with noisy LED inputs, Leaky ReLU (α = 0.1) hidden units, and 10-class Softmax output</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 text-xs font-mono">
-        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">
-          Hidden: <strong class="text-amber-400">ReLU</strong>
-        </span>
-        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">
-          Output: <strong class="text-emerald-400">Softmax (10)</strong>
-        </span>
+      <div class="header-controls">
+        <div class="status-pill">
+          <span>Epochs: <strong id="stat-epochs" class="text-sky">1200</strong></span>
+          <span>|</span>
+          <span>Time: <strong id="stat-time" class="text-sky">4ms</strong></span>
+          <span>|</span>
+          <span>Loss: <strong id="stat-loss" class="text-amber">0.004</strong></span>
+          <span>|</span>
+          <strong id="stat-acc" class="text-emerald">✓ 10/10 Digits Verified</strong>
+        </div>
+        <button id="btn-retrain" class="btn-amber">↻ Re-train (Random Init)</button>
       </div>
     </div>
   </header>
 
   <!-- Main 3-Column Workspace -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+  <main class="workspace">
 
-    <!-- LEFT PANEL (3 cols): Interactive 7-Segment LED Display, Presets, Sliders & Noise -->
-    <section class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col gap-3.5">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+    <!-- 1. Left Panel: Input Layer (7 LEDs) -->
+    <section class="card">
+      <div class="card-header">
         <div>
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-            1. Input Layer (7 LEDs)
-          </h2>
-          <p class="text-[11px] text-slate-400">Click segments or drag brightness</p>
+          <div class="card-title"><span class="dot" style="background:#f43f5e;"></span> 1. Input Layer — 7 LEDs</div>
+          <div class="card-subtitle">Click segments to toggle or drag sliders</div>
         </div>
-        <span id="active-preset-badge" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[11px] text-slate-300">
-          Target: 8
-        </span>
+        <span id="target-badge" class="status-pill" style="padding:3px 8px;font-size:0.72rem;">Target: 8</span>
       </div>
 
       <!-- Interactive SVG 7-Segment Display -->
-      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-col items-center justify-center relative">
-        <svg id="led-svg" viewBox="0 0 140 220" class="w-full max-w-[145px] h-auto select-none" aria-label="Interactive 7-Segment LED Display">
-          <!-- Segment a: Top horizontal -->
-          <polygon id="seg-0" class="led-segment" points="30,14 110,14 100,26 40,26" onclick="toggleSegment(0)" />
-          <text x="70" y="10" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">a</text>
-
-          <!-- Segment b: Top-right vertical -->
-          <polygon id="seg-1" class="led-segment" points="113,18 123,28 123,100 113,106 103,96 103,30" onclick="toggleSegment(1)" />
-          <text x="132" y="64" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">b</text>
-
-          <!-- Segment c: Bottom-right vertical -->
-          <polygon id="seg-2" class="led-segment" points="113,114 123,120 123,192 113,202 103,190 103,124" onclick="toggleSegment(2)" />
-          <text x="132" y="160" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">c</text>
-
-          <!-- Segment d: Bottom horizontal -->
-          <polygon id="seg-3" class="led-segment" points="40,194 100,194 110,206 30,206" onclick="toggleSegment(3)" />
-          <text x="70" y="217" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">d</text>
-
-          <!-- Segment e: Bottom-left vertical -->
-          <polygon id="seg-4" class="led-segment" points="27,114 37,124 37,190 27,202 17,192 17,120" onclick="toggleSegment(4)" />
-          <text x="8" y="160" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">e</text>
-
-          <!-- Segment f: Top-left vertical -->
-          <polygon id="seg-5" class="led-segment" points="27,18 37,30 37,96 27,106 17,100 17,28" onclick="toggleSegment(5)" />
-          <text x="8" y="64" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">f</text>
-
-          <!-- Segment g: Middle horizontal -->
-          <polygon id="seg-6" class="led-segment" points="31,110 41,102 99,102 109,110 99,118 41,118" onclick="toggleSegment(6)" />
-          <text x="70" y="98" text-anchor="middle" fill="#64748b" font-size="9" font-family="JetBrains Mono, monospace">g</text>
+      <div class="led-display-box">
+        <svg id="led-display-svg" viewBox="0 0 140 220" width="138" height="216" aria-label="7-Segment LED Display">
+          <!-- a: Top -->
+          <polygon id="led-seg-0" class="led-seg" points="30,14 110,14 100,26 40,26" />
+          <text x="70" y="10" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">a</text>
+          <!-- b: Top-Right -->
+          <polygon id="led-seg-1" class="led-seg" points="113,18 123,28 123,100 113,106 103,96 103,30" />
+          <text x="132" y="64" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">b</text>
+          <!-- c: Bottom-Right -->
+          <polygon id="led-seg-2" class="led-seg" points="113,114 123,120 123,192 113,202 103,190 103,124" />
+          <text x="132" y="160" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">c</text>
+          <!-- d: Bottom -->
+          <polygon id="led-seg-3" class="led-seg" points="40,194 100,194 110,206 30,206" />
+          <text x="70" y="217" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">d</text>
+          <!-- e: Bottom-Left -->
+          <polygon id="led-seg-4" class="led-seg" points="27,114 37,124 37,190 27,202 17,192 17,120" />
+          <text x="8" y="160" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">e</text>
+          <!-- f: Top-Left -->
+          <polygon id="led-seg-5" class="led-seg" points="27,18 37,30 37,96 27,106 17,100 17,28" />
+          <text x="8" y="64" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">f</text>
+          <!-- g: Middle -->
+          <polygon id="led-seg-6" class="led-seg" points="31,110 41,102 99,102 109,110 99,118 41,118" />
+          <text x="70" y="98" text-anchor="middle" fill="#64748b" font-size="9.5" font-family="monospace">g</text>
         </svg>
       </div>
 
-      <!-- Digit Preset Buttons 0-9 -->
+      <!-- Preset Digit Buttons 0-9 -->
+      <div class="section-label"><span>Clean Digit Presets (0–9):</span></div>
+      <div id="preset-grid" class="preset-grid"></div>
+
+      <!-- 7 Segment Brightness Sliders -->
+      <div id="sliders-list" class="sliders-list"></div>
+
+      <!-- Noise Injection Controls -->
       <div>
-        <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Clean Digit Presets (0–9):</div>
-        <div id="digit-presets" class="grid grid-cols-5 gap-1.5"></div>
-      </div>
-
-      <!-- 7 Segment Brightness Sliders (a-g) -->
-      <div id="segment-sliders" class="space-y-1.5 pt-1 border-t border-slate-800"></div>
-
-      <!-- Sensor Noise Controls -->
-      <div class="pt-2.5 border-t border-slate-800 space-y-2.5">
-        <div class="flex items-center justify-between text-xs">
-          <span class="font-semibold text-slate-300">Sensor Noise (σ):</span>
-          <span id="noise-val" class="font-mono font-bold text-sky-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">0.20</span>
+        <div class="section-label">
+          <span>Noise σ (Jitter):</span>
+          <span id="noise-readout" class="val-readout text-sky">0.15</span>
         </div>
-        <input
-          id="noise-slider"
-          type="range"
-          min="0"
-          max="0.50"
-          step="0.05"
-          value="0.20"
-          oninput="document.getElementById('noise-val').textContent = Number(this.value).toFixed(2)"
-          class="w-full block"
-          aria-label="Sensor Noise Sigma"
-        />
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="injectRandomNoise()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-xs transition">
-            ⚡ Inject Random Noise
-          </button>
-          <button onclick="cleanReset()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            Clean
-          </button>
+        <input id="noise-slider" type="range" min="0" max="0.50" step="0.05" value="0.15" aria-label="Noise Sigma" />
+        <div class="noise-actions">
+          <button id="btn-noise" class="btn-primary">⚡ Inject Random Noise</button>
+          <button id="btn-clean">Reset Clean</button>
         </div>
       </div>
     </section>
 
-    <!-- CENTER PANEL (6 cols): Interactive 7 -> 5 -> 10 Network Topology -->
-    <section class="lg:col-span-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <!-- 2. Center Panel: Network Topology (7 -> 5 -> 10) -->
+    <section class="card panel-network">
+      <div class="card-header">
         <div>
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">
-            2. Live Network Topology (7 → 5 → 10)
-          </h2>
-          <p class="text-[11px] text-slate-400">Click or hover any node to highlight paths and inspect equations</p>
+          <div class="card-title"><span class="dot" style="background:#38bdf8;"></span> 2. Network Topology — 7 → 5 → 10</div>
+          <div class="card-subtitle">Click any hidden (h1–h5) or output (0–9) node to inspect math</div>
         </div>
-
-        <div class="flex items-center gap-2 flex-wrap">
-          <button id="toggle-weights-btn" onclick="toggleWeights()" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">
-            Weights: Hide
-          </button>
-          <div class="flex items-center gap-2.5 text-[11px] bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">
-            <span class="flex items-center gap-1 text-emerald-400 font-medium">
-              <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> +w
-            </span>
-            <span class="flex items-center gap-1 text-rose-400 font-medium">
-              <span class="w-3 h-0.5 bg-rose-400 inline-block"></span> −w
-            </span>
-          </div>
-        </div>
+        <button id="btn-toggle-weights">Weights: Hide</button>
       </div>
 
-      <!-- Responsive SVG Network Canvas -->
-      <div class="relative w-full bg-slate-950 rounded-xl border border-slate-800 overflow-hidden">
-        <svg id="network-svg" viewBox="0 0 680 480" class="w-full h-auto block select-none" aria-label="7-5-10 Neural Network Diagram">
-          <!-- Column Headers -->
+      <div class="network-canvas-wrap">
+        <svg id="network-svg" viewBox="0 0 680 485" aria-label="7-5-10 Neural Network Diagram">
           <text x="85" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">INPUTS (7)</text>
-          <text x="335" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">HIDDEN • ReLU (5)</text>
-          <text x="585" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">OUTPUTS • Softmax (10)</text>
+          <text x="340" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">HIDDEN • Leaky ReLU (5)</text>
+          <text x="595" y="24" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="700" letter-spacing="0.06em">OUTPUTS • Softmax (10)</text>
 
-          <g id="svg-edges-1"></g>
-          <g id="svg-edges-2"></g>
-          <g id="svg-weight-labels"></g>
-          <g id="svg-nodes-in"></g>
-          <g id="svg-nodes-hid"></g>
-          <g id="svg-nodes-out"></g>
+          <g id="layer-edges-1"></g>
+          <g id="layer-edges-2"></g>
+          <g id="layer-weight-labels"></g>
+          <g id="layer-nodes-in"></g>
+          <g id="layer-nodes-hid"></g>
+          <g id="layer-nodes-out"></g>
         </svg>
       </div>
 
-      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 px-1">
-        <span>Edge width &amp; brightness scale with live signal <code class="font-mono text-slate-200 bg-slate-800 px-1.5 py-0.5 rounded">|aᵢ · wᵢⱼ|</code></span>
-        <span id="inspecting-badge" class="text-amber-400 font-semibold font-mono">Inspecting: y₈ (Digit 8)</span>
-      </div>
-    </section>
-
-    <!-- RIGHT PANEL (3 cols): Live Softmax Probability Bar Chart (0-9) -->
-    <section class="lg:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+      <div class="legend-bar">
         <div>
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            3. Softmax Output (0–9)
-          </h2>
-          <p class="text-[11px] text-slate-400">Probabilities sum to 100.0%</p>
+          <strong class="text-emerald">Emerald</strong>: +w &nbsp;|&nbsp;
+          <strong class="text-rose">Rose</strong>: −w &nbsp;|&nbsp;
+          Width &amp; brightness = <code style="font-family:var(--font-mono);color:#e2e8f0;">|aᵢ · wᵢⱼ|</code>
         </div>
-        <span id="prediction-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-xs font-bold">
-          Pred: 8 (96.2%)
-        </span>
-      </div>
-
-      <!-- 10 Probability Bars -->
-      <div id="softmax-bars" class="space-y-2 flex-1"></div>
-
-      <div class="mt-3 pt-2.5 border-t border-slate-800 text-[11px] text-slate-400 leading-relaxed">
-        <strong class="text-slate-200">Try this:</strong> Select <strong class="font-mono text-sky-400">8</strong>, then click segment <strong class="font-mono text-rose-400">e</strong> (bottom-left) to turn it OFF—watch confidence smoothly shift to <strong class="font-mono text-emerald-400">9</strong>!
+        <div id="inspecting-label" class="text-amber" style="font-family:var(--font-mono);font-weight:700;">
+          Selected: y8 (Digit 8)
+        </div>
       </div>
     </section>
 
-    <!-- BOTTOM FULL-WIDTH PANEL: Live Step-by-Step Math Inspector -->
-    <section class="lg:col-span-12 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-800">
-        <div class="flex items-center gap-2.5 flex-wrap">
-          <span class="px-2.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px] font-mono font-semibold tracking-wide">
-            LIVE STEP-BY-STEP MATH INSPECTOR
-          </span>
-          <h3 id="math-inspector-title" class="text-sm font-bold text-white">
-            Output Neuron y₈: Digit 8
-          </h3>
+    <!-- 3. Right Panel: Softmax Output (Digits 0-9) -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title"><span class="dot" style="background:#10b981;"></span> 3. Softmax Output — Digits 0–9</div>
+          <div class="card-subtitle">Probabilities sum to 100.0%</div>
         </div>
-
-        <!-- Quick Node Selector Buttons -->
-        <div class="flex items-center gap-1 flex-wrap text-xs font-mono">
-          <span class="text-slate-400 text-[11px] font-sans mr-1">Inspect:</span>
-          <button onclick="selectNode('hid', 0)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₁</button>
-          <button onclick="selectNode('hid', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₂</button>
-          <button onclick="selectNode('hid', 2)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₃</button>
-          <button onclick="selectNode('hid', 3)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₄</button>
-          <button onclick="selectNode('hid', 4)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-amber-300 border border-slate-700 transition">h₅</button>
-          <span class="text-slate-600 mx-0.5">|</span>
-          <span id="quick-out-buttons" class="flex items-center gap-1 flex-wrap"></span>
-        </div>
+        <span id="pred-badge" class="pred-badge">Pred: 8 (99.8%)</span>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <!-- Step 1: Symbolic Formula -->
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono">
-          <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            1. Symbolic Linear Combination (z)
-          </div>
-          <div id="math-symbolic" class="text-slate-200 leading-relaxed break-words"></div>
-        </div>
-
-        <!-- Step 2: Live Numerical Substitution -->
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono">
-          <div class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            2. Live Numerical Substitution
-          </div>
-          <div id="math-substituted" class="text-slate-200 leading-relaxed break-words"></div>
-        </div>
-
-        <!-- Step 3: ReLU or Softmax Output -->
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono flex items-center justify-between gap-3">
-          <div>
-            <div id="math-act-label" class="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              3. Softmax Probability Output
-            </div>
-            <div id="math-activation" class="text-slate-200 leading-relaxed"></div>
-          </div>
-          <div id="math-result-badge" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-base shrink-0">
-            96.2%
-          </div>
-        </div>
+      <div id="softmax-list" class="softmax-list"></div>
+      <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:0.71rem;color:var(--text-muted);line-height:1.45;">
+        Tip: Toggle segment <strong class="text-sky">e</strong> to shift <strong class="text-emerald">8 ↔ 9</strong>, or toggle <strong class="text-sky">g</strong> to shift <strong class="text-emerald">0 ↔ 8</strong>.
       </div>
     </section>
 
   </main>
 
-  <script>
-    // =========================================================================
-    // 1. 7-SEGMENT DISPLAY & 7 -> 5 -> 10 NEURAL NETWORK PARAMETERS
-    // =========================================================================
-    const SEGMENTS = [
-      { id: 'a', desc: 'Top' },
-      { id: 'b', desc: 'Top-R' },
-      { id: 'c', desc: 'Bot-R' },
-      { id: 'd', desc: 'Bottom' },
-      { id: 'e', desc: 'Bot-L' },
-      { id: 'f', desc: 'Top-L' },
-      { id: 'g', desc: 'Middle' }
-    ];
-
-    // Standard 7-segment truth table [a, b, c, d, e, f, g] for digits 0..9
-    const DIGIT_PATTERNS = [
-      [1, 1, 1, 1, 1, 1, 0], // 0
-      [0, 1, 1, 0, 0, 0, 0], // 1
-      [1, 1, 0, 1, 1, 0, 1], // 2
-      [1, 1, 1, 1, 0, 0, 1], // 3
-      [0, 1, 1, 0, 0, 1, 1], // 4
-      [1, 0, 1, 1, 0, 1, 1], // 5
-      [1, 0, 1, 1, 1, 1, 1], // 6
-      [1, 1, 1, 0, 0, 0, 0], // 7
-      [1, 1, 1, 1, 1, 1, 1], // 8
-      [1, 1, 1, 1, 0, 1, 1]  // 9
-    ];
-
-    // 5 Interpretable Hidden Structural Detectors (ReLU)
-    const HIDDEN_NODES = [
-      {
-        id: 'h1',
-        name: 'Top-Left Bar (f)',
-        weights: [0.2, -0.3, 0.0, 0.0, 0.0, 2.4, 0.2],
-        bias: -0.6
-      },
-      {
-        id: 'h2',
-        name: 'Top-Right Bar (b)',
-        weights: [0.2, 2.4, 0.0, 0.0, 0.0, -0.3, 0.0],
-        bias: -0.6
-      },
-      {
-        id: 'h3',
-        name: 'Bot-Right Bar (c)',
-        weights: [0.0, 0.2, 2.4, 0.0, -0.3, 0.0, 0.0],
-        bias: -0.6
-      },
-      {
-        id: 'h4',
-        name: 'Bot-Left Bar (e)',
-        weights: [0.0, 0.0, -0.3, 0.2, 2.4, 0.0, 0.0],
-        bias: -0.6
-      },
-      {
-        id: 'h5',
-        name: 'Horizontal Bars (a,d,g)',
-        weights: [1.3, -0.3, -0.2, 1.3, 0.0, 0.0, 1.4],
-        bias: -1.1
-      }
-    ];
-
-    // Output Layer Weights W2 (5 hidden -> 10 digits) and Biases B2 (10)
-    // Calibrated so every clean digit 0..9 fires with >92% Softmax confidence
-    const W2 = [
-      //  0     1     2     3     4     5     6     7     8     9
-      [-1.5, -1.6, -1.8, -1.8,  2.1,  1.9,  1.7, -1.6,  1.5,  1.8], // h1 (Top-Left f)
-      [ 1.5,  1.9,  1.9,  1.7,  1.6, -1.9, -2.0,  2.0,  1.5,  1.6], // h2 (Top-Right b)
-      [ 1.5,  1.9, -2.0,  1.7,  1.7,  1.6,  1.5,  1.9,  1.5,  1.6], // h3 (Bot-Right c)
-      [ 1.7, -1.6,  2.0, -1.8, -1.7, -1.8,  2.0, -1.7,  1.8, -1.9], // h4 (Bot-Left e)
-      [-0.7, -2.2,  1.4,  1.5, -0.4,  1.4,  1.3, -1.5,  1.4,  1.4]  // h5 (Horizontals a,d,g)
-    ];
-    const B2 = [0.2, 0.9, -0.3, -0.3, -0.9, -0.1, -0.9, 0.6, -3.5, -1.4];
-
-    // =========================================================================
-    // 2. APPLICATION STATE
-    // =========================================================================
-    let state = {
-      inputs: [...DIGIT_PATTERNS[8]],
-      cleanDigit: 8,
-      selectedNode: { layer: 'out', index: 8 },
-      hoveredNode: null,
-      showWeights: false
-    };
-
-    // SVG Coordinates for 7 -> 5 -> 10 Graph
-    const SVG_POS = {
-      in: SEGMENTS.map((_, i) => ({ x: 85, y: 62 + i * 62 })),
-      hid: HIDDEN_NODES.map((_, j) => ({ x: 335, y: 78 + j * 86 })),
-      out: Array.from({ length: 10 }, (_, k) => ({ x: 585, y: 48 + k * 44 }))
-    };
-
-    // =========================================================================
-    // 3. FORWARD PASS MATH ENGINE
-    // =========================================================================
-    function relu(z) {
-      return Math.max(0, z);
-    }
-
-    function computeForwardPass(inputs) {
-      // Layer 1: 7 -> 5 (ReLU)
-      const hidden = HIDDEN_NODES.map((node) => {
-        let z = node.bias;
-        const terms = node.weights.map((w, i) => {
-          const contrib = w * inputs[i];
-          z += contrib;
-          return {
-            segId: SEGMENTS[i].id,
-            xVal: inputs[i],
-            weight: w,
-            contrib
-          };
-        });
-        const a = relu(z);
-        return { ...node, z, a, terms };
-      });
-
-      // Layer 2: 5 -> 10 (Logits + Softmax)
-      const outputs = Array.from({ length: 10 }, (_, k) => {
-        let z = B2[k];
-        const terms = hidden.map((h, j) => {
-          const w = W2[j][k];
-          const contrib = w * h.a;
-          z += contrib;
-          return {
-            hidId: h.id,
-            hidName: h.name,
-            hVal: h.a,
-            weight: w,
-            contrib
-          };
-        });
-        return { digit: k, z, bias: B2[k], terms };
-      });
-
-      // Numerically stable Softmax
-      const maxLogit = Math.max(...outputs.map((o) => o.z));
-      const exps = outputs.map((o) => Math.exp(o.z - maxLogit));
-      const sumExp = exps.reduce((acc, v) => acc + v, 0);
-
-      outputs.forEach((o, k) => {
-        o.expVal = exps[k];
-        o.prob = exps[k] / sumExp;
-      });
-
-      let bestDigit = 0;
-      outputs.forEach((o, k) => {
-        if (o.prob > outputs[bestDigit].prob) bestDigit = k;
-      });
-
-      return { hidden, outputs, sumExp, maxLogit, bestDigit };
-    }
-
-    // =========================================================================
-    // 4. DOM & SVG INITIALIZATION
-    // =========================================================================
-    function initControls() {
-      // Digit preset buttons 0..9
-      const presetsContainer = document.getElementById('digit-presets');
-      presetsContainer.innerHTML = Array.from({ length: 10 }, (_, d) => `
-        <button id="preset-btn-${d}" onclick="selectDigitPreset(${d})"
-          class="py-1.5 rounded-lg font-mono text-xs font-bold border transition ${
-            d === 8
-              ? 'bg-sky-600 text-white border-sky-400'
-              : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
-          }">
-          ${d}
-        </button>
-      `).join('');
-
-      // 7 segment brightness sliders (a..g)
-      const slidersContainer = document.getElementById('segment-sliders');
-      slidersContainer.innerHTML = SEGMENTS.map((seg, i) => `
-        <div onmouseenter="setHoverNode('in', ${i})"
-             onmouseleave="clearHoverNode()"
-             class="grid grid-cols-[54px_1fr_38px] items-center gap-2 text-xs py-0.5">
-          <div class="font-mono">
-            <span class="font-bold text-rose-400">${seg.id}</span>
-            <span class="text-[10px] text-slate-400">${seg.desc}</span>
-          </div>
-          <input id="slider-seg-${i}" type="range" min="0" max="1" step="0.05" value="${state.inputs[i]}"
-                 oninput="handleSegmentSlider(${i}, this.value)"
-                 aria-label="Segment ${seg.id} brightness" />
-          <span id="val-seg-${i}" class="font-mono text-[11px] text-right text-slate-200 tabular-nums">
-            ${state.inputs[i].toFixed(2)}
-          </span>
+  <!-- Bottom Panel: Live Node Math Inspector -->
+  <section class="math-container">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div id="math-title" class="card-title"><span class="dot" style="background:#f59e0b;"></span> Live Node Math Inspector — Output Digit 8 (y8)</div>
+          <div class="card-subtitle">Step-by-step weighted sum, bias, and non-linear activation</div>
         </div>
-      `).join('');
+      </div>
 
-      // Quick output selector buttons 0..9 in bottom math panel
-      const quickOut = document.getElementById('quick-out-buttons');
-      quickOut.innerHTML = Array.from({ length: 10 }, (_, k) => `
-        <button onclick="selectNode('out', ${k})"
-          class="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-500/20 text-emerald-300 border border-slate-700 transition">
-          y${k}
-        </button>
-      `).join('');
-    }
+      <div class="math-grid">
+        <div class="math-box">
+          <div class="math-box-label">1. Symbolic Weighted Sum + Bias</div>
+          <div id="math-symbolic" class="math-expr"></div>
+        </div>
+        <div class="math-box">
+          <div class="math-box-label">2. Live Substituted Values</div>
+          <div id="math-substituted" class="math-expr"></div>
+        </div>
+        <div class="math-box">
+          <div id="math-act-title" class="math-box-label">3. Softmax Probability</div>
+          <div class="math-result-row">
+            <div id="math-act-formula" class="math-expr"></div>
+            <div id="math-act-badge" class="math-final-pill">99.8%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    function initSvgNetwork() {
-      const edges1El = document.getElementById('svg-edges-1');
-      const edges2El = document.getElementById('svg-edges-2');
-      const labelsEl = document.getElementById('svg-weight-labels');
-      const nodesInEl = document.getElementById('svg-nodes-in');
-      const nodesHidEl = document.getElementById('svg-nodes-hid');
-      const nodesOutEl = document.getElementById('svg-nodes-out');
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // =========================================================================
+      // 1. CONSTANTS & CLEAN DIGIT TRUTH TABLE (a, b, c, d, e, f, g)
+      // =========================================================================
+      const SEGMENTS = [
+        { id: 'a', desc: 'Top' },
+        { id: 'b', desc: 'Top-R' },
+        { id: 'c', desc: 'Bot-R' },
+        { id: 'd', desc: 'Bot' },
+        { id: 'e', desc: 'Bot-L' },
+        { id: 'f', desc: 'Top-L' },
+        { id: 'g', desc: 'Mid' }
+      ];
 
-      let e1Html = '';
-      let e2Html = '';
-      let wLabelsHtml = '';
+      const DIGIT_PATTERNS = [
+        [1, 1, 1, 1, 1, 1, 0], // 0
+        [0, 1, 1, 0, 0, 0, 0], // 1
+        [1, 1, 0, 1, 1, 0, 1], // 2
+        [1, 1, 1, 1, 0, 0, 1], // 3
+        [0, 1, 1, 0, 0, 1, 1], // 4
+        [1, 0, 1, 1, 0, 1, 1], // 5
+        [1, 0, 1, 1, 1, 1, 1], // 6
+        [1, 1, 1, 0, 0, 0, 0], // 7
+        [1, 1, 1, 1, 1, 1, 1], // 8
+        [1, 1, 1, 1, 0, 1, 1]  // 9
+      ];
 
-      // Input (7) -> Hidden (5) Edges
-      HIDDEN_NODES.forEach((h, j) => {
-        const dst = SVG_POS.hid[j];
+      // =========================================================================
+      // 2. NETWORK PARAMETERS & APPLICATION STATE
+      // =========================================================================
+      const NUM_IN = 7;
+      const NUM_HID = 5;
+      const NUM_OUT = 10;
+      const LEAKY_ALPHA = 0.1;
+
+      let W1 = Array.from({ length: NUM_HID }, () => Array(NUM_IN).fill(0));
+      let B1 = Array(NUM_HID).fill(0.2);
+      let W2 = Array.from({ length: NUM_HID }, () => Array(NUM_OUT).fill(0));
+      let B2 = Array(NUM_OUT).fill(0);
+
+      const state = {
+        inputs: [...DIGIT_PATTERNS[8]],
+        cleanDigit: 8,
+        selectedNode: { layer: 'out', index: 8 },
+        hoveredNode: null,
+        showWeights: false
+      };
+
+      const SVG_POS = {
+        in: SEGMENTS.map((_, i) => ({ x: 85, y: 62 + i * 62 })),
+        hid: Array.from({ length: NUM_HID }, (_, j) => ({ x: 340, y: 80 + j * 85 })),
+        out: Array.from({ length: NUM_OUT }, (_, k) => ({ x: 595, y: 48 + k * 44 }))
+      };
+
+      // =========================================================================
+      // 3. FORWARD PASS (7 -> 5 Leaky ReLU -> 10 Softmax)
+      // =========================================================================
+      function forwardPass(xVec) {
+        const hidden = [];
+        for (let j = 0; j < NUM_HID; j++) {
+          let z = B1[j];
+          const terms = [];
+          for (let i = 0; i < NUM_IN; i++) {
+            const w = W1[j][i];
+            const c = w * xVec[i];
+            z += c;
+            terms.push({ segId: SEGMENTS[i].id, xVal: xVec[i], weight: w, contrib: c });
+          }
+          const a = z > 0 ? z : LEAKY_ALPHA * z;
+          hidden.push({ index: j, id: `h${j + 1}`, z, a, bias: B1[j], terms });
+        }
+
+        const outputs = [];
+        let maxLogit = -Infinity;
+        for (let k = 0; k < NUM_OUT; k++) {
+          let z = B2[k];
+          const terms = [];
+          for (let j = 0; j < NUM_HID; j++) {
+            const w = W2[j][k];
+            const c = w * hidden[j].a;
+            z += c;
+            terms.push({ hidId: hidden[j].id, hVal: hidden[j].a, weight: w, contrib: c });
+          }
+          if (z > maxLogit) maxLogit = z;
+          outputs.push({ digit: k, z, bias: B2[k], terms, expVal: 0, prob: 0 });
+        }
+
+        let sumExp = 0;
+        for (let k = 0; k < NUM_OUT; k++) {
+          const e = Math.exp(outputs[k].z - maxLogit);
+          outputs[k].expVal = e;
+          sumExp += e;
+        }
+        let bestDigit = 0;
+        for (let k = 0; k < NUM_OUT; k++) {
+          outputs[k].prob = outputs[k].expVal / sumExp;
+          if (outputs[k].prob > outputs[bestDigit].prob) {
+            bestDigit = k;
+          }
+        }
+
+        return { hidden, outputs, sumExp, maxLogit, bestDigit };
+      }
+
+      // =========================================================================
+      // 4. MOMENTUM SGD BACKPROPAGATION WITH LEAKY RELU & 10/10 VERIFICATION
+      // =========================================================================
+      function trainNetwork(epochs = 1200, lr = 0.055, momentum = 0.9) {
+        const tStart = performance.now();
+        const l2Decay = 0.0012;
+        const maxAttempts = 8;
+        let finalLoss = 0;
+        let cleanCorrect = 0;
+
+        // Build training set: heavy weight on clean digits (12x) so single-segment
+        // differences (like segment 'e' between 8 and 9) are sharply learned,
+        // alongside 120 mild noisy variations for noise robustness.
+        const dataset = [];
+        for (let d = 0; d < 10; d++) {
+          for (let rep = 0; rep < 12; rep++) {
+            dataset.push({ x: [...DIGIT_PATTERNS[d]], y: d });
+          }
+          for (let n = 0; n < 12; n++) {
+            const noisy = DIGIT_PATTERNS[d].map(v => {
+              const jitter = (Math.random() * 0.36) - 0.18;
+              return Math.min(1, Math.max(0, v + jitter));
+            });
+            dataset.push({ x: noisy, y: d });
+          }
+        }
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          // He initialization for Leaky ReLU
+          const heScale1 = Math.sqrt(2.0 / ((1 + LEAKY_ALPHA * LEAKY_ALPHA) * NUM_IN));
+          const heScale2 = Math.sqrt(2.0 / NUM_HID);
+
+          for (let j = 0; j < NUM_HID; j++) {
+            B1[j] = 0.1;
+            for (let i = 0; i < NUM_IN; i++) {
+              W1[j][i] = (Math.random() * 2 - 1) * heScale1;
+            }
+            for (let k = 0; k < NUM_OUT; k++) {
+              W2[j][k] = (Math.random() * 2 - 1) * heScale2;
+            }
+          }
+          for (let k = 0; k < NUM_OUT; k++) {
+            B2[k] = 0.0;
+          }
+
+          const vW1 = Array.from({ length: NUM_HID }, () => Array(NUM_IN).fill(0));
+          const vB1 = Array(NUM_HID).fill(0);
+          const vW2 = Array.from({ length: NUM_HID }, () => Array(NUM_OUT).fill(0));
+          const vB2 = Array(NUM_OUT).fill(0);
+
+          for (let ep = 0; ep < epochs; ep++) {
+            // Fisher-Yates shuffle
+            for (let idx = dataset.length - 1; idx > 0; idx--) {
+              const r = Math.floor(Math.random() * (idx + 1));
+              const tmp = dataset[idx];
+              dataset[idx] = dataset[r];
+              dataset[r] = tmp;
+            }
+
+            let epochLoss = 0;
+            const currentLr = lr * (1.0 - 0.45 * (ep / epochs));
+
+            for (let s = 0; s < dataset.length; s++) {
+              const x = dataset[s].x;
+              const target = dataset[s].y;
+
+              // Forward: Input -> Hidden (Leaky ReLU)
+              const z1 = Array(NUM_HID);
+              const h = Array(NUM_HID);
+              for (let j = 0; j < NUM_HID; j++) {
+                let sum = B1[j];
+                const wRow = W1[j];
+                for (let i = 0; i < NUM_IN; i++) {
+                  sum += wRow[i] * x[i];
+                }
+                z1[j] = sum;
+                h[j] = sum > 0 ? sum : LEAKY_ALPHA * sum;
+              }
+
+              // Forward: Hidden -> Output (Softmax)
+              const z2 = Array(NUM_OUT);
+              let maxZ = -Infinity;
+              for (let k = 0; k < NUM_OUT; k++) {
+                let sum = B2[k];
+                for (let j = 0; j < NUM_HID; j++) {
+                  sum += W2[j][k] * h[j];
+                }
+                z2[k] = sum;
+                if (sum > maxZ) maxZ = sum;
+              }
+
+              let sumExp = 0;
+              const probs = Array(NUM_OUT);
+              for (let k = 0; k < NUM_OUT; k++) {
+                const e = Math.exp(z2[k] - maxZ);
+                probs[k] = e;
+                sumExp += e;
+              }
+              for (let k = 0; k < NUM_OUT; k++) {
+                probs[k] /= sumExp;
+              }
+
+              epochLoss += -Math.log(Math.max(1e-12, probs[target]));
+
+              // Backward: Softmax + Cross-Entropy gradient
+              const dz2 = probs;
+              dz2[target] -= 1.0;
+
+              const dh = Array(NUM_HID).fill(0);
+              for (let j = 0; j < NUM_HID; j++) {
+                const hj = h[j];
+                for (let k = 0; k < NUM_OUT; k++) {
+                  dh[j] += W2[j][k] * dz2[k];
+                  const gradW2 = dz2[k] * hj + l2Decay * W2[j][k];
+                  vW2[j][k] = momentum * vW2[j][k] - currentLr * gradW2;
+                  W2[j][k] += vW2[j][k];
+                }
+              }
+
+              for (let k = 0; k < NUM_OUT; k++) {
+                vB2[k] = momentum * vB2[k] - currentLr * dz2[k];
+                B2[k] += vB2[k];
+              }
+
+              // Backward: Leaky ReLU hidden layer (slope 1 for z > 0, alpha for z <= 0)
+              for (let j = 0; j < NUM_HID; j++) {
+                const slope = z1[j] > 0 ? 1.0 : LEAKY_ALPHA;
+                const dz1 = dh[j] * slope;
+                const wRow = W1[j];
+                const vRow = vW1[j];
+                for (let i = 0; i < NUM_IN; i++) {
+                  const gradW1 = dz1 * x[i] + l2Decay * wRow[i];
+                  vRow[i] = momentum * vRow[i] - currentLr * gradW1;
+                  wRow[i] += vRow[i];
+                }
+                vB1[j] = momentum * vB1[j] - currentLr * dz1;
+                B1[j] += vB1[j];
+              }
+            }
+
+            finalLoss = epochLoss / dataset.length;
+          }
+
+          // Verify 10/10 clean digit accuracy & >95% confidence on every digit 0-9
+          cleanCorrect = 0;
+          let minConf = 1.0;
+          for (let d = 0; d < 10; d++) {
+            const res = forwardPass(DIGIT_PATTERNS[d]);
+            if (res.bestDigit === d) {
+              cleanCorrect++;
+              if (res.outputs[d].prob < minConf) {
+                minConf = res.outputs[d].prob;
+              }
+            }
+          }
+
+          if (cleanCorrect === 10 && minConf >= 0.95) {
+            break;
+          }
+        }
+
+        const elapsedMs = Math.max(1, Math.round(performance.now() - tStart));
+        const statEpochs = document.getElementById('stat-epochs');
+        const statTime = document.getElementById('stat-time');
+        const statLoss = document.getElementById('stat-loss');
+        const statAcc = document.getElementById('stat-acc');
+        if (statEpochs) statEpochs.textContent = String(epochs);
+        if (statTime) statTime.textContent = `${elapsedMs}ms`;
+        if (statLoss) statLoss.textContent = finalLoss.toFixed(3);
+        if (statAcc) {
+          statAcc.textContent = cleanCorrect === 10 ? '✓ 10/10 Digits Verified' : `${cleanCorrect}/10 Verified`;
+          statAcc.className = cleanCorrect === 10 ? 'text-emerald' : 'text-amber';
+        }
+      }
+
+      // =========================================================================
+      // 5. BUILD UI CONTROLS & SVG GRAPH
+      // =========================================================================
+      function buildLeftControls() {
+        // Clickable SVG LED segments
+        for (let i = 0; i < NUM_IN; i++) {
+          const poly = document.getElementById(`led-seg-${i}`);
+          if (poly) {
+            poly.addEventListener('click', () => {
+              state.inputs[i] = state.inputs[i] > 0.5 ? 0.0 : 1.0;
+              render();
+            });
+          }
+        }
+
+        // Preset buttons 0..9
+        const presetGrid = document.getElementById('preset-grid');
+        presetGrid.innerHTML = '';
+        for (let d = 0; d < 10; d++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'preset-btn' + (d === state.cleanDigit ? ' active' : '');
+          btn.id = `preset-btn-${d}`;
+          btn.textContent = String(d);
+          btn.addEventListener('click', () => {
+            state.cleanDigit = d;
+            state.inputs = [...DIGIT_PATTERNS[d]];
+            state.selectedNode = { layer: 'out', index: d };
+            updatePresetHighlight();
+            render();
+          });
+          presetGrid.appendChild(btn);
+        }
+
+        // 7 Segment Brightness Sliders
+        const slidersList = document.getElementById('sliders-list');
+        slidersList.innerHTML = '';
         SEGMENTS.forEach((seg, i) => {
-          const src = SVG_POS.in[i];
-          const w = h.weights[i];
-          if (Math.abs(w) < 0.01) return;
+          const row = document.createElement('div');
+          row.className = 'slider-row';
+          row.addEventListener('mouseenter', () => {
+            state.hoveredNode = { layer: 'in', index: i };
+            render();
+          });
+          row.addEventListener('mouseleave', () => {
+            state.hoveredNode = null;
+            render();
+          });
 
-          const x1 = src.x + 19;
-          const y1 = src.y;
-          const x2 = dst.x - 24;
-          const y2 = dst.y;
+          const label = document.createElement('div');
+          label.innerHTML = `<span class="seg-tag">${seg.id}</span><span class="seg-hint">${seg.desc}</span>`;
 
-          e1Html += `
-            <line id="edge-in-${i}-hid-${j}" class="nn-edge"
-              x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-              stroke="#334155" stroke-width="1.5" stroke-opacity="0.4" />
-          `;
+          const slider = document.createElement('input');
+          slider.type = 'range';
+          slider.min = '0';
+          slider.max = '1';
+          slider.step = '0.05';
+          slider.value = String(state.inputs[i]);
+          slider.id = `seg-slider-${i}`;
+          slider.setAttribute('aria-label', `Segment ${seg.id}`);
+          slider.addEventListener('input', (e) => {
+            state.inputs[i] = parseFloat(e.target.value);
+            render();
+          });
 
-          if (Math.abs(w) >= 1.2) {
-            const t = 0.35 + (j % 2) * 0.25;
-            const lx = x1 + (x2 - x1) * t;
-            const ly = y1 + (y2 - y1) * t - 4;
-            wLabelsHtml += `
-              <g class="weight-badge hidden" data-src="in-${i}" data-dst="hid-${j}">
-                <rect x="${lx - 15}" y="${ly - 9}" width="30" height="12" rx="3" fill="#0f172a" stroke="${w > 0 ? '#059669' : '#e11d48'}" stroke-width="0.8" />
-                <text x="${lx}" y="${ly}" text-anchor="middle" fill="${w > 0 ? '#6ee7b7' : '#fda4af'}" font-size="8.5" font-family="JetBrains Mono, monospace" font-weight="700">
-                  ${w > 0 ? '+' : ''}${w.toFixed(1)}
-                </text>
-              </g>
-            `;
-          }
+          const readout = document.createElement('span');
+          readout.className = 'val-readout';
+          readout.id = `seg-val-${i}`;
+          readout.textContent = state.inputs[i].toFixed(2);
+
+          row.appendChild(label);
+          row.appendChild(slider);
+          row.appendChild(readout);
+          slidersList.appendChild(row);
         });
-      });
 
-      // Hidden (5) -> Output (10) Edges
-      for (let j = 0; j < 5; j++) {
-        const src = SVG_POS.hid[j];
-        for (let k = 0; k < 10; k++) {
-          const dst = SVG_POS.out[k];
-          const w = W2[j][k];
-          const x1 = src.x + 24;
-          const y1 = src.y;
-          const x2 = dst.x - 19;
-          const y2 = dst.y;
+        // Noise controls
+        const noiseSlider = document.getElementById('noise-slider');
+        const noiseReadout = document.getElementById('noise-readout');
+        noiseSlider.addEventListener('input', () => {
+          noiseReadout.textContent = Number(noiseSlider.value).toFixed(2);
+        });
 
-          e2Html += `
-            <line id="edge-hid-${j}-out-${k}" class="nn-edge"
-              x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"
-              stroke="#334155" stroke-width="1.5" stroke-opacity="0.35" />
-          `;
+        document.getElementById('btn-noise').addEventListener('click', () => {
+          const sigma = parseFloat(noiseSlider.value);
+          state.inputs = DIGIT_PATTERNS[state.cleanDigit].map(cleanVal => {
+            const jitter = (Math.random() * 2 - 1) * sigma;
+            const noisy = Math.min(1, Math.max(0, cleanVal + jitter));
+            return Math.round(noisy * 20) / 20;
+          });
+          render();
+        });
 
-          if (Math.abs(w) >= 1.6) {
-            const t = 0.32 + (j % 3) * 0.16;
-            const lx = x1 + (x2 - x1) * t;
-            const ly = y1 + (y2 - y1) * t - 4;
-            wLabelsHtml += `
-              <g class="weight-badge hidden" data-src="hid-${j}" data-dst="out-${k}">
-                <rect x="${lx - 15}" y="${ly - 9}" width="30" height="12" rx="3" fill="#0f172a" stroke="${w > 0 ? '#059669' : '#e11d48'}" stroke-width="0.8" />
-                <text x="${lx}" y="${ly}" text-anchor="middle" fill="${w > 0 ? '#6ee7b7' : '#fda4af'}" font-size="8.5" font-family="JetBrains Mono, monospace" font-weight="700">
-                  ${w > 0 ? '+' : ''}${w.toFixed(1)}
-                </text>
-              </g>
-            `;
+        document.getElementById('btn-clean').addEventListener('click', () => {
+          state.inputs = [...DIGIT_PATTERNS[state.cleanDigit]];
+          render();
+        });
+
+        // Header Re-train button
+        document.getElementById('btn-retrain').addEventListener('click', () => {
+          trainNetwork(1200, 0.055, 0.9);
+          buildSvgGraph();
+          render();
+        });
+
+        // Toggle Weights button
+        const btnWeights = document.getElementById('btn-toggle-weights');
+        btnWeights.addEventListener('click', () => {
+          state.showWeights = !state.showWeights;
+          btnWeights.textContent = state.showWeights ? 'Weights: Show' : 'Weights: Hide';
+          btnWeights.classList.toggle('btn-primary', state.showWeights);
+          render();
+        });
+      }
+
+      function updatePresetHighlight() {
+        document.getElementById('target-badge').textContent = `Target: ${state.cleanDigit}`;
+        for (let d = 0; d < 10; d++) {
+          const btn = document.getElementById(`preset-btn-${d}`);
+          if (btn) {
+            btn.classList.toggle('active', d === state.cleanDigit);
           }
         }
       }
 
-      edges1El.innerHTML = e1Html;
-      edges2El.innerHTML = e2Html;
-      labelsEl.innerHTML = wLabelsHtml;
-
-      // Input Nodes (7)
-      nodesInEl.innerHTML = SEGMENTS.map((seg, i) => {
-        const { x, y } = SVG_POS.in[i];
-        return `
-          <g class="nn-node-group"
-             onmouseenter="setHoverNode('in', ${i})"
-             onmouseleave="clearHoverNode()"
-             onclick="toggleSegment(${i})">
-            <circle id="node-circle-in-${i}" class="nn-node-circle" cx="${x}" cy="${y}" r="18" fill="#1e293b" stroke="#f43f5e" stroke-width="1.8" />
-            <text x="${x}" y="${y - 2}" text-anchor="middle" fill="#fda4af" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">${seg.id}</text>
-            <text id="node-val-in-${i}" x="${x}" y="${y + 10}" text-anchor="middle" fill="#f8fafc" font-size="9" font-family="JetBrains Mono, monospace">1.0</text>
-            <text x="${x - 24}" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-weight="600">${seg.desc}</text>
-          </g>
-        `;
-      }).join('');
-
-      // Hidden Nodes (5)
-      nodesHidEl.innerHTML = HIDDEN_NODES.map((h, j) => {
-        const { x, y } = SVG_POS.hid[j];
-        return `
-          <g class="nn-node-group"
-             onmouseenter="setHoverNode('hid', ${j})"
-             onmouseleave="clearHoverNode()"
-             onclick="selectNode('hid', ${j})">
-            <circle id="node-ring-hid-${j}" cx="${x}" cy="${y}" r="28" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="3 2" />
-            <circle id="node-circle-hid-${j}" class="nn-node-circle" cx="${x}" cy="${y}" r="23" fill="#1e293b" stroke="#f59e0b" stroke-width="2" />
-            <text x="${x}" y="${y - 3}" text-anchor="middle" fill="#fcd34d" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">${h.id}</text>
-            <text id="node-val-hid-${j}" x="${x}" y="${y + 10}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="700">0.00</text>
-            <text x="${x}" y="${y - 31}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="600">${h.name}</text>
-          </g>
-        `;
-      }).join('');
-
-      // Output Nodes (10)
-      nodesOutEl.innerHTML = Array.from({ length: 10 }, (_, k) => {
-        const { x, y } = SVG_POS.out[k];
-        return `
-          <g class="nn-node-group"
-             onmouseenter="setHoverNode('out', ${k})"
-             onmouseleave="clearHoverNode()"
-             onclick="selectNode('out', ${k})">
-            <circle id="node-ring-out-${k}" cx="${x}" cy="${y}" r="22" fill="none" stroke="transparent" stroke-width="2" stroke-dasharray="3 2" />
-            <circle id="node-circle-out-${k}" class="nn-node-circle" cx="${x}" cy="${y}" r="17.5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
-            <text x="${x}" y="${y - 2}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="700">${k}</text>
-            <text id="node-val-out-${k}" x="${x}" y="${y + 9}" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-family="JetBrains Mono, monospace">0%</text>
-            <text x="${x + 24}" y="${y + 3}" text-anchor="start" fill="#94a3b8" font-size="9.5" font-family="JetBrains Mono, monospace">y${k}</text>
-          </g>
-        `;
-      }).join('');
-    }
-
-    // =========================================================================
-    // 5. REAL-TIME RENDER & UPDATE LOOP
-    // =========================================================================
-    function render() {
-      const { hidden, outputs, sumExp, maxLogit, bestDigit } = computeForwardPass(state.inputs);
-      const focusNode = state.hoveredNode || state.selectedNode;
-
-      // 1. Update LED Display & Segment Sliders
-      state.inputs.forEach((val, i) => {
-        const poly = document.getElementById(`seg-${i}`);
-        if (poly) {
-          const alpha = 0.12 + val * 0.88;
-          poly.setAttribute('fill', val > 0.04 ? `rgba(244, 63, 94, ${alpha.toFixed(2)})` : '#1e293b');
-          poly.style.filter = val > 0.35
-            ? `drop-shadow(0 0 ${(val * 9).toFixed(1)}px rgba(244, 63, 94, 0.85))`
-            : 'none';
+      function createSvgEl(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
         }
-        const slider = document.getElementById(`slider-seg-${i}`);
-        if (slider && parseFloat(slider.value) !== val) {
-          slider.value = val;
-        }
-        const valLabel = document.getElementById(`val-seg-${i}`);
-        if (valLabel) valLabel.textContent = val.toFixed(2);
-
-        // SVG Input node appearance
-        const inCircle = document.getElementById(`node-circle-in-${i}`);
-        const inVal = document.getElementById(`node-val-in-${i}`);
-        if (inVal) inVal.textContent = val.toFixed(2);
-        if (inCircle) {
-          inCircle.setAttribute('fill', val > 0.1 ? `rgba(244, 63, 94, ${(0.15 + val * 0.55).toFixed(2)})` : '#1e293b');
-          inCircle.setAttribute('stroke', val > 0.1 ? '#fb7185' : '#475569');
-        }
-      });
-
-      // 2. Update Edges (Input -> Hidden)
-      hidden.forEach((h, j) => {
-        h.terms.forEach((t, i) => {
-          const edge = document.getElementById(`edge-in-${i}-hid-${j}`);
-          if (!edge) return;
-
-          const isRelevant = !focusNode ||
-            (focusNode.layer === 'in' && focusNode.index === i) ||
-            (focusNode.layer === 'hid' && focusNode.index === j);
-
-          const sig = Math.abs(t.contrib);
-          edge.setAttribute('stroke', t.weight > 0 ? '#10b981' : '#f43f5e');
-          edge.setAttribute('stroke-width', Math.max(1.1, Math.min(4.8, 1.0 + sig * 1.6)).toFixed(2));
-          let opacity = Math.max(0.14, Math.min(0.92, 0.14 + sig * 0.42));
-          if (!isRelevant) opacity *= 0.22;
-          edge.setAttribute('stroke-opacity', opacity.toFixed(2));
-        });
-      });
-
-      // 3. Update Edges (Hidden -> Output)
-      outputs.forEach((o, k) => {
-        o.terms.forEach((t, j) => {
-          const edge = document.getElementById(`edge-hid-${j}-out-${k}`);
-          if (!edge) return;
-
-          const isRelevant = !focusNode ||
-            (focusNode.layer === 'hid' && focusNode.index === j) ||
-            (focusNode.layer === 'out' && focusNode.index === k);
-
-          const sig = Math.abs(t.contrib);
-          edge.setAttribute('stroke', t.weight > 0 ? '#10b981' : '#f43f5e');
-          edge.setAttribute('stroke-width', Math.max(1.0, Math.min(4.8, 0.9 + sig * 1.1)).toFixed(2));
-          let opacity = Math.max(0.10, Math.min(0.92, 0.10 + sig * 0.34));
-          if (!isRelevant) opacity *= 0.22;
-          edge.setAttribute('stroke-opacity', opacity.toFixed(2));
-        });
-      });
-
-      // 4. Update SVG Hidden Nodes
-      hidden.forEach((h, j) => {
-        const circle = document.getElementById(`node-circle-hid-${j}`);
-        const ring = document.getElementById(`node-ring-hid-${j}`);
-        const valTxt = document.getElementById(`node-val-hid-${j}`);
-        const isSelected = state.selectedNode.layer === 'hid' && state.selectedNode.index === j;
-
-        if (valTxt) valTxt.textContent = h.a.toFixed(2);
-        if (circle) {
-          circle.setAttribute('fill', h.a > 0 ? 'rgba(245, 158, 11, 0.35)' : '#0f172a');
-          circle.setAttribute('stroke', h.a > 0 ? '#fbbf24' : '#475569');
-        }
-        if (ring) {
-          ring.setAttribute('stroke', isSelected ? '#38bdf8' : 'transparent');
-        }
-      });
-
-      // 5. Update SVG Output Nodes & Right Panel Softmax Bar Chart
-      const predBadge = document.getElementById('prediction-badge');
-      if (predBadge) {
-        predBadge.textContent = `Pred: ${bestDigit} (${(outputs[bestDigit].prob * 100).toFixed(1)}%)`;
+        return el;
       }
 
-      const barsContainer = document.getElementById('softmax-bars');
-      barsContainer.innerHTML = outputs.map((o, k) => {
-        const pct = (o.prob * 100).toFixed(1);
-        const isWinner = k === bestDigit;
-        const isSelected = state.selectedNode.layer === 'out' && state.selectedNode.index === k;
+      function buildSvgGraph() {
+        const gEdges1 = document.getElementById('layer-edges-1');
+        const gEdges2 = document.getElementById('layer-edges-2');
+        const gLabels = document.getElementById('layer-weight-labels');
+        const gIn = document.getElementById('layer-nodes-in');
+        const gHid = document.getElementById('layer-nodes-hid');
+        const gOut = document.getElementById('layer-nodes-out');
 
-        // Update SVG output node
-        const circle = document.getElementById(`node-circle-out-${k}`);
-        const ring = document.getElementById(`node-ring-out-${k}`);
-        const valTxt = document.getElementById(`node-val-out-${k}`);
-        if (valTxt) valTxt.textContent = `${Math.round(o.prob * 100)}%`;
-        if (circle) {
-          circle.setAttribute('fill', isWinner ? 'rgba(16, 185, 129, 0.55)' : `rgba(56, 189, 248, ${(0.12 + o.prob * 0.65).toFixed(2)})`);
-          circle.setAttribute('stroke', isWinner ? '#34d399' : '#38bdf8');
-        }
-        if (ring) {
-          ring.setAttribute('stroke', isSelected ? '#fbbf24' : 'transparent');
+        gEdges1.innerHTML = '';
+        gEdges2.innerHTML = '';
+        gLabels.innerHTML = '';
+        gIn.innerHTML = '';
+        gHid.innerHTML = '';
+        gOut.innerHTML = '';
+
+        // Edges: Input -> Hidden
+        for (let j = 0; j < NUM_HID; j++) {
+          const dst = SVG_POS.hid[j];
+          for (let i = 0; i < NUM_IN; i++) {
+            const src = SVG_POS.in[i];
+            const w = W1[j][i];
+            const x1 = src.x + 19;
+            const y1 = src.y;
+            const x2 = dst.x - 24;
+            const y2 = dst.y;
+
+            const line = createSvgEl('line', {
+              id: `edge-in-${i}-hid-${j}`,
+              class: 'nn-edge',
+              x1, y1, x2, y2,
+              stroke: w >= 0 ? '#10b981' : '#f43f5e',
+              'stroke-width': 1.5,
+              'stroke-opacity': 0.35
+            });
+            gEdges1.appendChild(line);
+
+            if (Math.abs(w) >= 0.8) {
+              const t = 0.32 + (j % 3) * 0.16;
+              const lx = x1 + (x2 - x1) * t;
+              const ly = y1 + (y2 - y1) * t - 4;
+              const badgeG = createSvgEl('g', {
+                class: 'w-label-group',
+                'data-src': `in-${i}`,
+                'data-dst': `hid-${j}`,
+                style: 'display:none;'
+              });
+              badgeG.appendChild(createSvgEl('rect', {
+                x: lx - 15, y: ly - 9, width: 30, height: 12, rx: 3,
+                fill: '#090d16',
+                stroke: w >= 0 ? '#059669' : '#e11d48',
+                'stroke-width': 0.8
+              }));
+              const txt = createSvgEl('text', {
+                x: lx, y: ly,
+                'text-anchor': 'middle',
+                fill: w >= 0 ? '#6ee7b7' : '#fda4af',
+                'font-size': '8.5',
+                'font-family': 'monospace',
+                'font-weight': '700'
+              });
+              txt.textContent = (w >= 0 ? '+' : '') + w.toFixed(1);
+              badgeG.appendChild(txt);
+              gLabels.appendChild(badgeG);
+            }
+          }
         }
 
-        return `
-          <div onclick="selectNode('out', ${k})"
-               onmouseenter="setHoverNode('out', ${k})"
-               onmouseleave="clearHoverNode()"
-               class="cursor-pointer px-2.5 py-1.5 rounded-xl border transition ${
-                 isWinner
-                   ? 'bg-emerald-500/15 border-emerald-500/50 shadow-xs'
-                   : isSelected
-                     ? 'bg-slate-800 border-amber-400/60'
-                     : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
-               }">
-            <div class="flex items-center justify-between text-xs font-mono mb-1">
-              <span class="font-bold ${isWinner ? 'text-emerald-300' : 'text-slate-200'}">
+        // Edges: Hidden -> Output
+        for (let j = 0; j < NUM_HID; j++) {
+          const src = SVG_POS.hid[j];
+          for (let k = 0; k < NUM_OUT; k++) {
+            const dst = SVG_POS.out[k];
+            const w = W2[j][k];
+            const x1 = src.x + 24;
+            const y1 = src.y;
+            const x2 = dst.x - 19;
+            const y2 = dst.y;
+
+            const line = createSvgEl('line', {
+              id: `edge-hid-${j}-out-${k}`,
+              class: 'nn-edge',
+              x1, y1, x2, y2,
+              stroke: w >= 0 ? '#10b981' : '#f43f5e',
+              'stroke-width': 1.5,
+              'stroke-opacity': 0.3
+            });
+            gEdges2.appendChild(line);
+
+            if (Math.abs(w) >= 1.2) {
+              const t = 0.34 + (j % 3) * 0.16;
+              const lx = x1 + (x2 - x1) * t;
+              const ly = y1 + (y2 - y1) * t - 4;
+              const badgeG = createSvgEl('g', {
+                class: 'w-label-group',
+                'data-src': `hid-${j}`,
+                'data-dst': `out-${k}`,
+                style: 'display:none;'
+              });
+              badgeG.appendChild(createSvgEl('rect', {
+                x: lx - 15, y: ly - 9, width: 30, height: 12, rx: 3,
+                fill: '#090d16',
+                stroke: w >= 0 ? '#059669' : '#e11d48',
+                'stroke-width': 0.8
+              }));
+              const txt = createSvgEl('text', {
+                x: lx, y: ly,
+                'text-anchor': 'middle',
+                fill: w >= 0 ? '#6ee7b7' : '#fda4af',
+                'font-size': '8.5',
+                'font-family': 'monospace',
+                'font-weight': '700'
+              });
+              txt.textContent = (w >= 0 ? '+' : '') + w.toFixed(1);
+              badgeG.appendChild(txt);
+              gLabels.appendChild(badgeG);
+            }
+          }
+        }
+
+        // Input Nodes (7)
+        SEGMENTS.forEach((seg, i) => {
+          const { x, y } = SVG_POS.in[i];
+          const g = createSvgEl('g', { class: 'nn-node' });
+          g.addEventListener('click', () => {
+            state.inputs[i] = state.inputs[i] > 0.5 ? 0.0 : 1.0;
+            render();
+          });
+          g.addEventListener('mouseenter', () => {
+            state.hoveredNode = { layer: 'in', index: i };
+            render();
+          });
+          g.addEventListener('mouseleave', () => {
+            state.hoveredNode = null;
+            render();
+          });
+
+          g.appendChild(createSvgEl('circle', {
+            id: `svg-in-circle-${i}`,
+            class: 'main-circle',
+            cx: x, cy: y, r: 18,
+            fill: '#1e293b', stroke: '#f43f5e', 'stroke-width': 1.8
+          }));
+
+          const tTop = createSvgEl('text', {
+            x, y: y - 2, 'text-anchor': 'middle',
+            fill: '#fda4af', 'font-size': '10', 'font-family': 'monospace', 'font-weight': '700'
+          });
+          tTop.textContent = seg.id;
+          g.appendChild(tTop);
+
+          const tVal = createSvgEl('text', {
+            id: `svg-in-val-${i}`,
+            x, y: y + 10, 'text-anchor': 'middle',
+            fill: '#f8fafc', 'font-size': '9', 'font-family': 'monospace'
+          });
+          tVal.textContent = '1.00';
+          g.appendChild(tVal);
+
+          const tSide = createSvgEl('text', {
+            x: x - 24, y: y + 3, 'text-anchor': 'end',
+            fill: '#94a3b8', 'font-size': '9.5', 'font-weight': '600'
+          });
+          tSide.textContent = seg.desc;
+          g.appendChild(tSide);
+
+          gIn.appendChild(g);
+        });
+
+        // Hidden Nodes (5)
+        for (let j = 0; j < NUM_HID; j++) {
+          const { x, y } = SVG_POS.hid[j];
+          const g = createSvgEl('g', { class: 'nn-node' });
+          g.addEventListener('click', () => {
+            state.selectedNode = { layer: 'hid', index: j };
+            render();
+          });
+          g.addEventListener('mouseenter', () => {
+            state.hoveredNode = { layer: 'hid', index: j };
+            render();
+          });
+          g.addEventListener('mouseleave', () => {
+            state.hoveredNode = null;
+            render();
+          });
+
+          g.appendChild(createSvgEl('circle', {
+            id: `svg-hid-ring-${j}`,
+            cx: x, cy: y, r: 28,
+            fill: 'none', stroke: 'transparent', 'stroke-width': 2.2
+          }));
+
+          g.appendChild(createSvgEl('circle', {
+            id: `svg-hid-circle-${j}`,
+            class: 'main-circle',
+            cx: x, cy: y, r: 23,
+            fill: '#1e293b', stroke: '#f59e0b', 'stroke-width': 2
+          }));
+
+          const tTop = createSvgEl('text', {
+            x, y: y - 3, 'text-anchor': 'middle',
+            fill: '#fcd34d', 'font-size': '10.5', 'font-family': 'monospace', 'font-weight': '700'
+          });
+          tTop.textContent = `h${j + 1}`;
+          g.appendChild(tTop);
+
+          const tVal = createSvgEl('text', {
+            id: `svg-hid-val-${j}`,
+            x, y: y + 10, 'text-anchor': 'middle',
+            fill: '#ffffff', 'font-size': '9.5', 'font-family': 'monospace', 'font-weight': '700'
+          });
+          tVal.textContent = '0.00';
+          g.appendChild(tVal);
+
+          gHid.appendChild(g);
+        }
+
+        // Output Nodes (10)
+        for (let k = 0; k < NUM_OUT; k++) {
+          const { x, y } = SVG_POS.out[k];
+          const g = createSvgEl('g', { class: 'nn-node' });
+          g.addEventListener('click', () => {
+            state.selectedNode = { layer: 'out', index: k };
+            render();
+          });
+          g.addEventListener('mouseenter', () => {
+            state.hoveredNode = { layer: 'out', index: k };
+            render();
+          });
+          g.addEventListener('mouseleave', () => {
+            state.hoveredNode = null;
+            render();
+          });
+
+          g.appendChild(createSvgEl('circle', {
+            id: `svg-out-ring-${k}`,
+            cx: x, cy: y, r: 22,
+            fill: 'none', stroke: 'transparent', 'stroke-width': 2.2
+          }));
+
+          g.appendChild(createSvgEl('circle', {
+            id: `svg-out-circle-${k}`,
+            class: 'main-circle',
+            cx: x, cy: y, r: 17.5,
+            fill: '#1e293b', stroke: '#38bdf8', 'stroke-width': 1.8
+          }));
+
+          const tTop = createSvgEl('text', {
+            x, y: y - 2, 'text-anchor': 'middle',
+            fill: '#ffffff', 'font-size': '10.5', 'font-family': 'monospace', 'font-weight': '700'
+          });
+          tTop.textContent = String(k);
+          g.appendChild(tTop);
+
+          const tVal = createSvgEl('text', {
+            id: `svg-out-val-${k}`,
+            x, y: y + 9, 'text-anchor': 'middle',
+            fill: '#cbd5e1', 'font-size': '8.5', 'font-family': 'monospace'
+          });
+          tVal.textContent = '0%';
+          g.appendChild(tVal);
+
+          const tSide = createSvgEl('text', {
+            x: x + 24, y: y + 3, 'text-anchor': 'start',
+            fill: '#94a3b8', 'font-size': '9.5', 'font-family': 'monospace'
+          });
+          tSide.textContent = `y${k}`;
+          g.appendChild(tSide);
+
+          gOut.appendChild(g);
+        }
+      }
+
+      // =========================================================================
+      // 6. REAL-TIME RENDER LOOP
+      // =========================================================================
+      function render() {
+        const { hidden, outputs, sumExp, maxLogit, bestDigit } = forwardPass(state.inputs);
+        const focusNode = state.hoveredNode || state.selectedNode;
+
+        // 1. Update LED polygons, sliders & SVG input nodes
+        state.inputs.forEach((val, i) => {
+          const poly = document.getElementById(`led-seg-${i}`);
+          if (poly) {
+            const alpha = 0.12 + val * 0.88;
+            poly.setAttribute('fill', val > 0.04 ? `rgba(244, 63, 94, ${alpha.toFixed(2)})` : '#1e293b');
+            poly.style.filter = val > 0.35
+              ? `drop-shadow(0 0 ${(val * 9).toFixed(1)}px rgba(244, 63, 94, 0.85))`
+              : 'none';
+          }
+
+          const slider = document.getElementById(`seg-slider-${i}`);
+          if (slider && parseFloat(slider.value) !== val) {
+            slider.value = String(val);
+          }
+
+          const readout = document.getElementById(`seg-val-${i}`);
+          if (readout) readout.textContent = val.toFixed(2);
+
+          const inCircle = document.getElementById(`svg-in-circle-${i}`);
+          const inVal = document.getElementById(`svg-in-val-${i}`);
+          if (inVal) inVal.textContent = val.toFixed(2);
+          if (inCircle) {
+            inCircle.setAttribute('fill', val > 0.08 ? `rgba(244, 63, 94, ${(0.15 + val * 0.55).toFixed(2)})` : '#1e293b');
+            inCircle.setAttribute('stroke', val > 0.08 ? '#fb7185' : '#475569');
+          }
+        });
+
+        // 2. Update Edges (Input -> Hidden)
+        hidden.forEach((h, j) => {
+          h.terms.forEach((t, i) => {
+            const edge = document.getElementById(`edge-in-${i}-hid-${j}`);
+            if (!edge) return;
+            const isRel = !focusNode ||
+              (focusNode.layer === 'in' && focusNode.index === i) ||
+              (focusNode.layer === 'hid' && focusNode.index === j);
+
+            const sig = Math.abs(t.contrib);
+            edge.setAttribute('stroke', t.weight >= 0 ? '#10b981' : '#f43f5e');
+            edge.setAttribute('stroke-width', Math.max(1.1, Math.min(4.8, 1.0 + sig * 1.4)).toFixed(2));
+            let op = Math.max(0.14, Math.min(0.92, 0.14 + sig * 0.4));
+            if (!isRel) op *= 0.2;
+            edge.setAttribute('stroke-opacity', op.toFixed(2));
+          });
+        });
+
+        // 3. Update Edges (Hidden -> Output)
+        outputs.forEach((o, k) => {
+          o.terms.forEach((t, j) => {
+            const edge = document.getElementById(`edge-hid-${j}-out-${k}`);
+            if (!edge) return;
+            const isRel = !focusNode ||
+              (focusNode.layer === 'hid' && focusNode.index === j) ||
+              (focusNode.layer === 'out' && focusNode.index === k);
+
+            const sig = Math.abs(t.contrib);
+            edge.setAttribute('stroke', t.weight >= 0 ? '#10b981' : '#f43f5e');
+            edge.setAttribute('stroke-width', Math.max(1.0, Math.min(4.8, 0.9 + sig * 0.9)).toFixed(2));
+            let op = Math.max(0.10, Math.min(0.92, 0.10 + sig * 0.3));
+            if (!isRel) op *= 0.2;
+            edge.setAttribute('stroke-opacity', op.toFixed(2));
+          });
+        });
+
+        // 4. Update SVG Hidden Nodes
+        hidden.forEach((h, j) => {
+          const circle = document.getElementById(`svg-hid-circle-${j}`);
+          const ring = document.getElementById(`svg-hid-ring-${j}`);
+          const valTxt = document.getElementById(`svg-hid-val-${j}`);
+          const isSel = state.selectedNode.layer === 'hid' && state.selectedNode.index === j;
+
+          if (valTxt) valTxt.textContent = h.a.toFixed(2);
+          if (circle) {
+            circle.setAttribute('fill', h.z > 0 ? 'rgba(245, 158, 11, 0.35)' : 'rgba(56, 189, 248, 0.14)');
+            circle.setAttribute('stroke', h.z > 0 ? '#fbbf24' : '#38bdf8');
+          }
+          if (ring) {
+            ring.setAttribute('stroke', isSel ? '#f59e0b' : 'transparent');
+          }
+        });
+
+        // 5. Update SVG Output Nodes & Right Panel Softmax List
+        const predBadge = document.getElementById('pred-badge');
+        if (predBadge) {
+          predBadge.textContent = `Pred: ${bestDigit} (${(outputs[bestDigit].prob * 100).toFixed(1)}%)`;
+        }
+
+        const softmaxList = document.getElementById('softmax-list');
+        softmaxList.innerHTML = '';
+
+        outputs.forEach((o, k) => {
+          const pct = (o.prob * 100).toFixed(1);
+          const isWinner = k === bestDigit;
+          const isSel = state.selectedNode.layer === 'out' && state.selectedNode.index === k;
+
+          // Update SVG Output Node
+          const circle = document.getElementById(`svg-out-circle-${k}`);
+          const ring = document.getElementById(`svg-out-ring-${k}`);
+          const valTxt = document.getElementById(`svg-out-val-${k}`);
+          if (valTxt) valTxt.textContent = `${Math.round(o.prob * 100)}%`;
+          if (circle) {
+            circle.setAttribute(
+              'fill',
+              isWinner ? 'rgba(16, 185, 129, 0.55)' : `rgba(56, 189, 248, ${(0.12 + o.prob * 0.65).toFixed(2)})`
+            );
+            circle.setAttribute('stroke', isWinner ? '#34d399' : '#38bdf8');
+          }
+          if (ring) {
+            ring.setAttribute('stroke', isSel ? '#f59e0b' : 'transparent');
+          }
+
+          // Build Right Panel Probability Bar Row
+          const item = document.createElement('div');
+          item.className = 'softmax-item' + (isWinner ? ' winner' : '') + (isSel ? ' selected' : '');
+          item.addEventListener('click', () => {
+            state.selectedNode = { layer: 'out', index: k };
+            render();
+          });
+          item.addEventListener('mouseenter', () => {
+            state.hoveredNode = { layer: 'out', index: k };
+            render();
+          });
+          item.addEventListener('mouseleave', () => {
+            state.hoveredNode = null;
+            render();
+          });
+
+          item.innerHTML = `
+            <div class="softmax-row-top">
+              <span style="font-weight:700;color:${isWinner ? '#6ee7b7' : '#e2e8f0'};">
                 Digit ${k} ${isWinner ? '★' : ''}
               </span>
-              <span class="tabular-nums ${isWinner ? 'text-emerald-300 font-bold' : 'text-slate-400'}">
+              <span style="font-weight:${isWinner ? '700' : '500'};color:${isWinner ? '#6ee7b7' : '#94a3b8'};">
                 ${pct}%
               </span>
             </div>
-            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
-              <div class="h-full rounded-full transition-all duration-150 ${
-                isWinner ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-sky-500/75'
-              }" style="width: ${pct}%"></div>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:${pct}%"></div>
             </div>
-          </div>
-        `;
-      }).join('');
+          `;
+          softmaxList.appendChild(item);
+        });
 
-      // 6. Update Weight Labels Visibility
-      document.querySelectorAll('.weight-badge').forEach((badge) => {
-        if (!state.showWeights) {
-          badge.classList.add('hidden');
-          return;
+        // 6. Toggle Edge Weight Badges
+        document.querySelectorAll('.w-label-group').forEach(badge => {
+          if (!state.showWeights) {
+            badge.style.display = 'none';
+            return;
+          }
+          badge.style.display = 'block';
+          const src = badge.getAttribute('data-src');
+          const dst = badge.getAttribute('data-dst');
+          const fKey = focusNode ? `${focusNode.layer}-${focusNode.index}` : null;
+          const isRel = !fKey || src === fKey || dst === fKey;
+          badge.style.opacity = isRel ? '1' : '0.22';
+        });
+
+        // 7. Update Math Inspector
+        renderMathInspector(hidden, outputs, sumExp, maxLogit);
+      }
+
+      function renderMathInspector(hidden, outputs) {
+        const titleEl = document.getElementById('math-title');
+        const selLabelEl = document.getElementById('inspecting-label');
+        const symEl = document.getElementById('math-symbolic');
+        const subEl = document.getElementById('math-substituted');
+        const actTitleEl = document.getElementById('math-act-title');
+        const actFormulaEl = document.getElementById('math-act-formula');
+        const actBadgeEl = document.getElementById('math-act-badge');
+
+        if (state.selectedNode.layer === 'hid') {
+          const j = state.selectedNode.index;
+          const h = hidden[j];
+
+          titleEl.innerHTML = `<span class="dot" style="background:#f59e0b;"></span> Live Node Math Inspector — Hidden Neuron ${h.id}`;
+          selLabelEl.textContent = `Selected: ${h.id} (Hidden Unit ${j + 1})`;
+
+          const symTerms = h.terms.map(t => {
+            const sign = t.weight >= 0 ? '+' : '−';
+            const cls = t.weight >= 0 ? 'text-emerald' : 'text-rose';
+            return `<span class="${cls}">(${sign}${Math.abs(t.weight).toFixed(2)}·${t.segId})</span>`;
+          });
+          const bStr = h.bias >= 0 ? `+ ${h.bias.toFixed(2)}` : `− ${Math.abs(h.bias).toFixed(2)}`;
+          symEl.innerHTML = `z<sub>${h.id}</sub> = ${symTerms.join(' + ')} ${bStr}`;
+
+          const subTerms = h.terms.map(t => {
+            const sign = t.weight >= 0 ? '+' : '−';
+            return `(${sign}${Math.abs(t.weight).toFixed(2)})(${t.xVal.toFixed(2)})`;
+          });
+          subEl.innerHTML = `z<sub>${h.id}</sub> = ${subTerms.join(' + ')} ${bStr} = <strong style="color:#fff;text-decoration:underline;">${h.z.toFixed(3)}</strong>`;
+
+          actTitleEl.textContent = `3. Leaky ReLU (α = ${LEAKY_ALPHA}) Output`;
+          actFormulaEl.innerHTML = h.z >= 0
+            ? `${h.id} = max(0.1·${h.z.toFixed(3)}, ${h.z.toFixed(3)})`
+            : `${h.id} = 0.1 × (${h.z.toFixed(3)})`;
+          actBadgeEl.textContent = h.a.toFixed(3);
+          actBadgeEl.className = h.z >= 0 ? 'math-final-pill amber' : 'math-final-pill muted';
+        } else {
+          const k = state.selectedNode.index;
+          const o = outputs[k];
+
+          titleEl.innerHTML = `<span class="dot" style="background:#10b981;"></span> Live Node Math Inspector — Output Digit ${k} (y${k})`;
+          selLabelEl.textContent = `Selected: y${k} (Digit ${k})`;
+
+          const symTerms = o.terms.map(t => {
+            const sign = t.weight >= 0 ? '+' : '−';
+            const cls = t.weight >= 0 ? 'text-emerald' : 'text-rose';
+            return `<span class="${cls}">(${sign}${Math.abs(t.weight).toFixed(2)}·${t.hidId})</span>`;
+          });
+          const bStr = o.bias >= 0 ? `+ ${o.bias.toFixed(2)}` : `− ${Math.abs(o.bias).toFixed(2)}`;
+          symEl.innerHTML = `z<sub>${k}</sub> = ${symTerms.join(' + ')} ${bStr}`;
+
+          const subTerms = o.terms.map(t => {
+            const sign = t.weight >= 0 ? '+' : '−';
+            return `(${sign}${Math.abs(t.weight).toFixed(2)})(${t.hVal.toFixed(2)})`;
+          });
+          subEl.innerHTML = `z<sub>${k}</sub> = ${subTerms.join(' + ')} ${bStr} = <strong style="color:#fff;text-decoration:underline;">${o.z.toFixed(3)}</strong>`;
+
+          actTitleEl.textContent = '3. Softmax Probability';
+          actFormulaEl.innerHTML = `P(y = ${k}) = e<sup>${o.z.toFixed(2)}</sup> / Σ<sub>m=0..9</sub> e<sup>z<sub>m</sub></sup>`;
+          actBadgeEl.textContent = `${(o.prob * 100).toFixed(1)}%`;
+          actBadgeEl.className = 'math-final-pill';
         }
-        badge.classList.remove('hidden');
-        const src = badge.getAttribute('data-src');
-        const dst = badge.getAttribute('data-dst');
-        const focusKey = focusNode ? `${focusNode.layer}-${focusNode.index}` : null;
-        const isRel = !focusKey || src === focusKey || dst === focusKey;
-        badge.style.opacity = isRel ? '1' : '0.25';
-      });
-
-      // 7. Update Step-by-Step Math Inspector
-      renderMathInspector(hidden, outputs, sumExp, maxLogit);
-    }
-
-    function renderMathInspector(hidden, outputs, sumExp, maxLogit) {
-      const titleEl = document.getElementById('math-inspector-title');
-      const badgeEl = document.getElementById('inspecting-badge');
-      const symEl = document.getElementById('math-symbolic');
-      const subEl = document.getElementById('math-substituted');
-      const actLabelEl = document.getElementById('math-act-label');
-      const actEl = document.getElementById('math-activation');
-      const resBadgeEl = document.getElementById('math-result-badge');
-
-      if (state.selectedNode.layer === 'hid') {
-        const j = state.selectedNode.index;
-        const h = hidden[j];
-
-        titleEl.textContent = `Hidden Neuron ${h.id}: ${h.name}`;
-        badgeEl.textContent = `Inspecting: ${h.id} (${h.name})`;
-
-        const activeTerms = h.terms.filter((t) => Math.abs(t.weight) > 0.01);
-        const symTerms = activeTerms.map((t) => {
-          const sign = t.weight >= 0 ? '+' : '−';
-          const cls = t.weight >= 0 ? 'text-emerald-400' : 'text-rose-400';
-          return `<span class="${cls}">(${sign}${Math.abs(t.weight).toFixed(1)}·${t.segId})</span>`;
-        });
-        const biasStr = h.bias >= 0 ? `+ ${h.bias.toFixed(1)}` : `− ${Math.abs(h.bias).toFixed(1)}`;
-        symEl.innerHTML = `z<sub>${h.id}</sub> = ${symTerms.join(' + ')} ${biasStr}`;
-
-        const subTerms = activeTerms.map((t) => {
-          const sign = t.weight >= 0 ? '+' : '−';
-          return `(${sign}${Math.abs(t.weight).toFixed(1)})(${t.xVal.toFixed(2)})`;
-        });
-        subEl.innerHTML = `z<sub>${h.id}</sub> = ${subTerms.join(' + ')} ${biasStr} = <strong class="text-white underline decoration-amber-400">${h.z.toFixed(2)}</strong>`;
-
-        actLabelEl.textContent = '3. ReLU Activation Output';
-        actEl.innerHTML = `${h.id} = ReLU(${h.z.toFixed(2)}) = max(0, ${h.z.toFixed(2)})`;
-
-        resBadgeEl.textContent = h.a.toFixed(2);
-        resBadgeEl.className = h.a > 0
-          ? 'px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold text-base shrink-0'
-          : 'px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 font-bold text-base shrink-0';
-      } else {
-        const k = state.selectedNode.index;
-        const o = outputs[k];
-
-        titleEl.textContent = `Output Neuron y${k}: Digit ${k}`;
-        badgeEl.textContent = `Inspecting: y${k} (Digit ${k})`;
-
-        const symTerms = o.terms.map((t) => {
-          const sign = t.weight >= 0 ? '+' : '−';
-          const cls = t.weight >= 0 ? 'text-emerald-400' : 'text-rose-400';
-          return `<span class="${cls}">(${sign}${Math.abs(t.weight).toFixed(1)}·${t.hidId})</span>`;
-        });
-        const biasStr = o.bias >= 0 ? `+ ${o.bias.toFixed(1)}` : `− ${Math.abs(o.bias).toFixed(1)}`;
-        symEl.innerHTML = `z<sub>${k}</sub> = ${symTerms.join(' + ')} ${biasStr}`;
-
-        const subTerms = o.terms.map((t) => {
-          const sign = t.weight >= 0 ? '+' : '−';
-          return `(${sign}${Math.abs(t.weight).toFixed(1)})(${t.hVal.toFixed(2)})`;
-        });
-        subEl.innerHTML = `z<sub>${k}</sub> = ${subTerms.join(' + ')} ${biasStr} = <strong class="text-white underline decoration-emerald-400">${o.z.toFixed(2)}</strong>`;
-
-        actLabelEl.textContent = '3. Softmax Probability Output';
-        actEl.innerHTML = `P(Digit = ${k}) = e<sup>${o.z.toFixed(2)}</sup> / Σ<sub>m=0..9</sub> e<sup>z<sub>m</sub></sup>`;
-
-        resBadgeEl.textContent = `${(o.prob * 100).toFixed(1)}%`;
-        resBadgeEl.className = 'px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-base shrink-0';
       }
-    }
 
-    // =========================================================================
-    // 6. INTERACTION HANDLERS
-    // =========================================================================
-    function toggleSegment(index) {
-      state.inputs[index] = state.inputs[index] > 0.5 ? 0.0 : 1.0;
-      render();
-    }
-
-    function handleSegmentSlider(index, val) {
-      state.inputs[index] = parseFloat(val);
-      render();
-    }
-
-    function selectDigitPreset(digit) {
-      state.cleanDigit = digit;
-      state.inputs = [...DIGIT_PATTERNS[digit]];
-      state.selectedNode = { layer: 'out', index: digit };
-      updatePresetStyles();
-      render();
-    }
-
-    function updatePresetStyles() {
-      document.getElementById('active-preset-badge').textContent = `Target: ${state.cleanDigit}`;
-      for (let d = 0; d < 10; d++) {
-        const btn = document.getElementById(`preset-btn-${d}`);
-        if (!btn) continue;
-        btn.className = d === state.cleanDigit
-          ? 'py-1.5 rounded-lg font-mono text-xs font-bold border transition bg-sky-600 text-white border-sky-400'
-          : 'py-1.5 rounded-lg font-mono text-xs font-bold border transition bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700';
-      }
-    }
-
-    function injectRandomNoise() {
-      const sigma = parseFloat(document.getElementById('noise-slider').value);
-      state.inputs = DIGIT_PATTERNS[state.cleanDigit].map((cleanVal) => {
-        const jitter = (Math.random() * 2 - 1) * sigma;
-        const noisy = Math.min(1, Math.max(0, cleanVal + jitter));
-        return Math.round(noisy * 20) / 20;
-      });
-      render();
-    }
-
-    function cleanReset() {
-      state.inputs = [...DIGIT_PATTERNS[state.cleanDigit]];
-      render();
-    }
-
-    function toggleWeights() {
-      state.showWeights = !state.showWeights;
-      const btn = document.getElementById('toggle-weights-btn');
-      btn.textContent = state.showWeights ? 'Weights: Show' : 'Weights: Hide';
-      btn.className = state.showWeights
-        ? 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition'
-        : 'px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition';
-      render();
-    }
-
-    function selectNode(layer, index) {
-      state.selectedNode = { layer, index };
-      render();
-    }
-
-    function setHoverNode(layer, index) {
-      state.hoveredNode = { layer, index };
-      render();
-    }
-
-    function clearHoverNode() {
-      state.hoveredNode = null;
-      render();
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      initControls();
-      initSvgNetwork();
+      // =========================================================================
+      // 7. INITIALIZE APPLICATION
+      // =========================================================================
+      trainNetwork(1200, 0.055, 0.9);
+      buildLeftControls();
+      buildSvgGraph();
       render();
     });
   </script>
